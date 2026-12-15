@@ -90,7 +90,7 @@
             <span id="tripTitle">濟州島自駕美食地圖</span>
             <span id="placeCountBadge" class="text-xs font-semibold bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-full">0 個地點</span>
           </h1>
-          <p class="text-[11px] sm:text-xs text-slate-500 hidden sm:block">Firebase 即時多人同步 · Google Maps Places API (New) 韓文店名搜尋</p>
+          <p class="text-[11px] sm:text-xs text-slate-500 hidden sm:block">Firebase 即時多人同步 · Google Maps Places API (New) · Vertex AI 聯網查營業</p>
         </div>
       </div>
 
@@ -103,7 +103,7 @@
         </div>
 
         <!-- API Key 設定按鈕 -->
-        <button id="apiKeyStatusBtn" onclick="openApiKeyModal()" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-xs sm:text-sm font-semibold transition active:scale-95" title="設定或更換 Google Maps API Key">
+        <button id="apiKeyStatusBtn" onclick="openApiKeyModal()" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-xs sm:text-sm font-semibold transition active:scale-95" title="設定或更換 Google Maps 與 Vertex AI Key">
           <span id="apiKeyStatusDot" class="w-2 h-2 rounded-full bg-amber-500 inline-block"></span>
           <span id="apiKeyStatusLabel">🔑 API 設定</span>
         </button>
@@ -317,8 +317,15 @@
             </button>
           </div>
 
+          <!-- 3. Vertex AI 聯網查營業時間、公休日、分類與自駕貼士 -->
+          <div class="pt-1 flex flex-wrap items-center justify-between gap-2">
+            <button type="button" id="aiEnrichBtn" onclick="enrichPlaceWithVertexAI()" class="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 text-white text-xs font-bold shadow-xs flex items-center justify-center gap-1.5 transition active:scale-[0.99]">
+              <span>✨ AI 聯網查營業時間、公休日與自動分類</span>
+            </button>
+          </div>
+
           <p id="placeSearchHint" class="text-[11px] text-slate-500 leading-relaxed">
-            在上方搜尋框輸入韓文/英文店名並點選下拉結果，儲存後會即時同步至 3 部裝置。
+            輸入韓文/英文店名並點選下拉結果，或按上方 AI 按鈕上網自動分類與查核營業時間，儲存後即時同步至 3 部裝置。
           </p>
         </div>
 
@@ -455,26 +462,31 @@
     </div>
   </div>
 
-  <!-- Modal 3: Google Maps API Key 管理 -->
+  <!-- Modal 3: Google Maps & Vertex AI API Key 管理 -->
   <div id="apiKeyModal" class="hidden fixed inset-0 z-[1600] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
     <div class="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
       <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
-        <h2 class="text-base font-bold text-slate-900">🔑 Google Maps API Key 設定</h2>
+        <h2 class="text-base font-bold text-slate-900">🔑 API Key 設定（地圖 + Vertex AI 聯網查資料）</h2>
         <button onclick="closeApiKeyModal()" class="w-8 h-8 rounded-full hover:bg-slate-200 flex items-center justify-center text-slate-500">✕</button>
       </div>
 
       <div class="p-5 space-y-4 text-xs sm:text-sm">
         <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1.5">輸入或更新你的 Google Maps API Key</label>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Google Maps API Key</label>
           <input type="text" id="modalApiKeyInput" placeholder="AIzaSy..." class="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono text-xs focus:outline-none focus:border-indigo-500" />
-          <p class="text-[11px] text-slate-500 mt-1">儲存後會同步至共用設定，方便另外 2 部裝置免重複輸入。</p>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Vertex AI API Key（支援香港免 VPN 聯網查營業時間與分類）</label>
+          <input type="password" id="modalVertexKeyInput" placeholder="貼上 Vertex AI Key..." class="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono text-xs focus:outline-none focus:border-indigo-500" />
+          <p class="text-[11px] text-slate-500 mt-1">儲存後會同步至 Firebase 共用節點，另外 2 部裝置無需逐部重新輸入。</p>
         </div>
 
         <div class="bg-indigo-50/70 border border-indigo-100 rounded-xl p-3 text-[11px] text-indigo-950 space-y-1">
           <div class="font-bold">必需啟用的 Google Cloud API：</div>
           <ul class="list-disc pl-4 space-y-0.5">
-            <li><strong>Maps JavaScript API</strong></li>
-            <li><strong>Places API (New)</strong></li>
+            <li><strong>Maps JavaScript API</strong> &amp; <strong>Places API (New)</strong></li>
+            <li><strong>Vertex AI / Agent Platform API</strong>（<code>gemini-2.5-flash</code> + Google Search）</li>
           </ul>
         </div>
 
@@ -484,8 +496,8 @@
           </button>
           <div class="flex items-center gap-2">
             <button onclick="closeApiKeyModal()" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">取消</button>
-            <button onclick="saveApiKeyFromInput('modalApiKeyInput')" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm">
-              儲存並載入地圖
+            <button onclick="saveAllKeysFromModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm">
+              儲存並同步
             </button>
           </div>
         </div>
@@ -513,6 +525,7 @@
     const db = getDatabase(app);
     const placesRef = ref(db, 'travel_map_shared_v1/places');
     const sharedApiKeyRef = ref(db, 'travel_map_shared_v1/mapsApiKey');
+    const sharedVertexKeyRef = ref(db, 'travel_map_shared_v1/vertexAiKey');
 
     let hasInitializedFromCloud = false;
 
@@ -530,10 +543,14 @@
       saveSharedApiKey(apiKey) {
         set(sharedApiKeyRef, apiKey || '')
           .catch((err) => console.warn('同步共用 Maps API Key 失敗:', err));
+      },
+      saveSharedVertexKey(vertexKey) {
+        set(sharedVertexKeyRef, vertexKey || '')
+          .catch((err) => console.warn('同步共用 Vertex AI Key 失敗:', err));
       }
     };
 
-    // 監聽雲端共用 Maps API Key（讓其他裝置無需逐部重新輸入）
+    // 監聽雲端共用 Maps API Key
     onValue(sharedApiKeyRef, (snapshot) => {
       const cloudKey = snapshot.val();
       if (cloudKey && typeof cloudKey === 'string' && cloudKey.trim()) {
@@ -541,6 +558,14 @@
         if (cloudKey.trim() !== currentLocal) {
           window.applySyncedApiKey(cloudKey.trim());
         }
+      }
+    });
+
+    // 監聽雲端共用 Vertex AI API Key
+    onValue(sharedVertexKeyRef, (snapshot) => {
+      const cloudVertexKey = snapshot.val();
+      if (cloudVertexKey && typeof cloudVertexKey === 'string' && cloudVertexKey.trim()) {
+        window.applySyncedVertexKey(cloudVertexKey.trim());
       }
     });
 
@@ -574,6 +599,7 @@
     // ==========================================
     const STORAGE_KEY = 'travel_map_places_v1';
     const API_KEY_STORAGE = 'google_maps_api_key_v1';
+    const VERTEX_KEY_STORAGE = 'vertex_ai_api_key_v1';
 
     const SAMPLE_PLACES = [
       {
@@ -989,8 +1015,151 @@
       }
     };
 
+    function getSavedVertexKey() {
+      try {
+        return localStorage.getItem(VERTEX_KEY_STORAGE) || '';
+      } catch (e) {
+        return '';
+      }
+    }
+
+    window.applySyncedVertexKey = function (syncedVertexKey) {
+      try {
+        localStorage.setItem(VERTEX_KEY_STORAGE, syncedVertexKey);
+      } catch (e) {}
+    };
+
+    function saveAllKeysFromModal() {
+      const mapsVal = document.getElementById('modalApiKeyInput').value.trim();
+      const vertexVal = document.getElementById('modalVertexKeyInput').value.trim();
+
+      if (vertexVal) {
+        try { localStorage.setItem(VERTEX_KEY_STORAGE, vertexVal); } catch (e) {}
+        if (window.cloudSync) window.cloudSync.saveSharedVertexKey(vertexVal);
+      }
+
+      if (mapsVal) {
+        saveApiKeyFromInput('modalApiKeyInput');
+      } else {
+        closeApiKeyModal();
+        showToast('✅ 已儲存並同步 Vertex AI 設定');
+      }
+    }
+
+    async function enrichPlaceWithVertexAI() {
+      const nameInput = document.getElementById('fName').value.trim();
+      const queryInput = document.getElementById('googlePlaceUrlOrQueryInput').value.trim();
+      const targetQuery = nameInput || queryInput;
+
+      if (!targetQuery) {
+        showToast('請先輸入店名或地點名稱，AI 才能上網查詢');
+        return;
+      }
+
+      const apiKey = getSavedVertexKey();
+      if (!apiKey) {
+        openApiKeyModal();
+        showToast('請先在「Vertex AI API Key」貼上金鑰並儲存');
+        return;
+      }
+
+      const btn = document.getElementById('aiEnrichBtn');
+      const origHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<span>⏳ AI 正在聯網查詢營業時間、公休日與分類...</span>';
+
+      const existingLat = document.getElementById('fLat').value.trim();
+      const existingLng = document.getElementById('fLng').value.trim();
+      const existingAddr = document.getElementById('fAddress').value.trim();
+
+      const prompt = `你是濟州島自駕旅遊資料助手。請上網搜尋「${targetQuery}」${existingAddr ? `（地址：${existingAddr}）` : ''}的最新資訊，並只回傳一個合法 JSON 物件（不要用 markdown 包裹，不要加多餘文字），欄位如下：
+{
+  "name": "建議顯示名稱（可含韓文或中英對照）",
+  "category": "只能是 restaurant / cafe / hotel / attraction 其中之一",
+  "day": 1,
+  "lat": ${existingLat ? Number(existingLat) : 33.4996},
+  "lng": ${existingLng ? Number(existingLng) : 126.5312},
+  "hours": "營業時間與午休/最後點餐簡述（例：09:00 - 18:00，14:30-16:00 午休）",
+  "closedDays": [3],
+  "address": "完整地址",
+  "mapcodeOrPhone": "當地電話",
+  "mustTry": "必食菜式或景點重點（繁體中文簡潔重點）",
+  "parkingNote": "泊車或排隊/預約貼士（繁體中文簡潔重點）"
+}
+說明：closedDays 陣列元素為 JS 星期數字（0=週日, 1=週一, 2=週二, 3=週三, 4=週四, 5=週五, 6=週六），無固定休息填 []。若你已知道更準確的濟州島經緯度，請提供準確數值。`;
+
+      try {
+        const res = await fetch(
+          `https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ role: 'user', parts: [{ text: prompt }] }],
+              tools: [{ google_search: {} }],
+              generationConfig: {
+                temperature: 0.2
+              }
+            })
+          }
+        );
+
+        if (!res.ok) {
+          const errText = await res.text();
+          throw new Error(`HTTP ${res.status}: ${errText}`);
+        }
+
+        const data = await res.json();
+        const rawText =
+          data?.candidates?.[0]?.content?.parts
+            ?.map((p) => p.text || '')
+            .join('\n')
+            .trim() || '';
+
+        const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+        if (!jsonMatch) {
+          throw new Error('未能從 AI 回覆擷取 JSON');
+        }
+
+        const info = JSON.parse(jsonMatch[0]);
+
+        if (info.name) document.getElementById('fName').value = info.name;
+        if (['restaurant', 'cafe', 'hotel', 'attraction'].includes(info.category)) {
+          document.getElementById('fCategory').value = info.category;
+        }
+        if ([0, 1, 2, 3].includes(Number(info.day))) {
+          document.getElementById('fDay').value = String(Number(info.day));
+        }
+        if (!existingLat && typeof info.lat === 'number' && !isNaN(info.lat)) {
+          document.getElementById('fLat').value = Number(info.lat.toFixed(6));
+        }
+        if (!existingLng && typeof info.lng === 'number' && !isNaN(info.lng)) {
+          document.getElementById('fLng').value = Number(info.lng.toFixed(6));
+        }
+        if (info.hours) document.getElementById('fHours').value = info.hours;
+        if (info.address) document.getElementById('fAddress').value = info.address;
+        if (info.mapcodeOrPhone) document.getElementById('fMapcode').value = info.mapcodeOrPhone;
+        if (info.mustTry) document.getElementById('fMustTry').value = info.mustTry;
+        if (info.parkingNote) document.getElementById('fParking').value = info.parkingNote;
+
+        const closedSet = new Set(Array.isArray(info.closedDays) ? info.closedDays.map((n) => parseInt(n, 10)) : []);
+        document.querySelectorAll('input[name="closedDay"]').forEach((cb) => {
+          cb.checked = closedSet.has(parseInt(cb.value, 10));
+        });
+
+        showToast('✨ AI 已聯網查核並自動填入資料！');
+      } catch (err) {
+        console.error('Vertex AI 查詢失敗:', err);
+        showToast('❌ AI 查詢失敗，請檢查 Vertex AI API Key 是否有效或稍後再試');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
+      }
+    }
+
     function openApiKeyModal() {
       document.getElementById('modalApiKeyInput').value = window.getSavedApiKey();
+      document.getElementById('modalVertexKeyInput').value = getSavedVertexKey();
       document.getElementById('apiKeyModal').classList.remove('hidden');
     }
 
@@ -1023,9 +1192,11 @@
     function clearSavedApiKey() {
       try {
         localStorage.removeItem(API_KEY_STORAGE);
+        localStorage.removeItem(VERTEX_KEY_STORAGE);
       } catch (e) {}
       if (window.cloudSync) {
         window.cloudSync.saveSharedApiKey('');
+        window.cloudSync.saveSharedVertexKey('');
       }
       isGoogleMapsReady = false;
       activeLoadedApiKey = '';
