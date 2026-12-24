@@ -1572,18 +1572,37 @@
       return R * c;
     }
 
-    function getNaverSearchQuery(place) {
-      // 優先用括號內嘅韓文店名（例：姊妹麵條 (자매국수) -> 자매국수）
-      const krMatch = (place.name || '').match(/[가-힣0-9\s·&-]{2,}/);
-      if (krMatch && krMatch[0].trim().length >= 2) {
-        return krMatch[0].trim();
-      }
-      if (place.address && /[가-힣]/.test(place.address)) {
-        // 去掉過長前綴，保留路名與門牌更容易命中
-        return place.address.replace(/^제주특별자치도\s*/, '').trim();
-      }
-      return place.name || `${place.lat},${place.lng}`;
+function getNaverSearchQuery(place) {
+  // 1. 先從店名抽出所有韓文片段（清走括號、中英文、符號）
+  const nameHangul = (place.name || '')
+    .replace(/[()（）\[\]【】]/g, ' ') // 括號轉空格
+    .match(/[가-힣]+/g);                // 只抽純韓文字
+
+  if (nameHangul && nameHangul.length > 0) {
+    const cleanName = nameHangul.join(' ').trim();
+    if (cleanName.length >= 2) {
+      return cleanName;
     }
+  }
+
+  // 2. 如果店名完全冇韓文，改用精簡韓文地址（保留路名同門牌數字）
+  if (place.address && /[가-힣]/.test(place.address)) {
+    const cleanAddr = place.address
+      .replace(/제주특별자치도|대한민국|南韓|남한|South Korea/gi, '')
+      .replace(/[()（）\[\]【】]/g, ' ')
+      .replace(/[^가-힣0-9\-\s]/g, ' ') // 只留韓文、數字、連字號
+      .replace(/\s+/g, ' ')
+      .trim();
+
+    if (cleanAddr.length >= 2) {
+      return cleanAddr;
+    }
+  }
+
+  // 3. 最後後備：完全冇韓文就用經緯度
+  return `${place.lat},${place.lng}`;
+}
+
 
     function buildNaverUrl(place) {
       const q = getNaverSearchQuery(place);
