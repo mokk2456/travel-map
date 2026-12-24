@@ -27,4 +27,2310 @@
     ::-webkit-scrollbar-track {
       background: transparent;
     }
-    ::-webkit-scrollbar
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* PlaceAutocompleteElement 樣式 */
+    gmp-place-autocomplete {
+      width: 100%;
+      display: block;
+      color-scheme: light;
+    }
+    .pac-container {
+      z-index: 9999 !important;
+    }
+
+    /* 微調 Google Maps InfoWindow 內距 */
+    .gm-style .gm-style-iw-c {
+      border-radius: 16px !important;
+      padding: 0 !important;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.18) !important;
+    }
+    .gm-style .gm-style-iw-d {
+      overflow: hidden !important;
+      max-height: none !important;
+    }
+    .gm-style .gm-style-iw-chr {
+      position: absolute !important;
+      right: 4px !important;
+      top: 4px !important;
+      z-index: 10 !important;
+    }
+
+    /* 隱藏橫向捲軸但保留滑動 */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 h-screen w-screen overflow-hidden flex flex-col">
+
+  <!-- 頂部導覽與工具列 -->
+  <header class="bg-white/95 backdrop-blur-md border-b border-slate-200 px-3 sm:px-5 py-2.5 z-30 shrink-0 shadow-sm">
+    <div class="max-w-full mx-auto flex flex-wrap items-center justify-between gap-2">
+      <!-- 標題與行程名稱 -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shrink-0">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/>
+            <circle cx="12" cy="10" r="3"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight flex items-center gap-2">
+            <span id="tripTitle">濟州島自駕美食地圖</span>
+            <span id="placeCountBadge" class="text-xs font-semibold bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-full">0 個地點</span>
+          </h1>
+          <p class="text-[11px] sm:text-xs text-slate-500 hidden sm:block">Firebase 即時多人同步 · Google Maps Places API (New) · Vertex AI 聯網查營業</p>
+        </div>
+      </div>
+
+      <!-- 右側功能按鈕群 -->
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <!-- 雲端同步狀態徽章 -->
+        <div id="syncStatusBadge" class="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-semibold" title="Firebase Realtime Database 即時同步狀態">
+          <span id="syncStatusDot" class="w-2 h-2 rounded-full bg-emerald-500 inline-block animate-pulse"></span>
+          <span id="syncStatusLabel">☁️ 即時同步中</span>
+        </div>
+
+        <!-- API Key 設定按鈕 -->
+        <button id="apiKeyStatusBtn" onclick="openApiKeyModal()" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-xs sm:text-sm font-semibold transition active:scale-95" title="設定或更換 Google Maps 與 Vertex AI Key">
+          <span id="apiKeyStatusDot" class="w-2 h-2 rounded-full bg-amber-500 inline-block"></span>
+          <span id="apiKeyStatusLabel">🔑 API 設定</span>
+        </button>
+
+        <!-- GPS 定位按鈕 -->
+        <button id="locateBtn" onclick="locateUser()" class="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200 text-xs sm:text-sm font-medium transition active:scale-95">
+          <span>📍</span>
+          <span class="hidden md:inline">定位並按距離排序</span>
+          <span class="md:hidden">定位</span>
+        </button>
+
+        <!-- 新增地點按鈕 -->
+        <button onclick="openAddModal()" class="flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-medium shadow-sm transition active:scale-95">
+          <span>➕</span>
+          <span>新增地點</span>
+        </button>
+
+        <!-- 匯入/匯出 JSON -->
+        <button onclick="openDataModal()" class="flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-medium transition active:scale-95" title="匯入或匯出資料">
+          <span>📥</span>
+          <span class="hidden sm:inline">匯入/匯出</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 篩選控制列：分類 + 日程 + 休息日與路線 -->
+    <div class="mt-2.5 pt-2 border-t border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-2">
+      <!-- 分類篩選 Pills -->
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5" id="categoryFilters">
+        <button data-cat="all" class="cat-pill active px-3 py-1 rounded-full text-xs font-semibold transition shrink-0 bg-slate-800 text-white shadow-sm">
+          全部類別
+        </button>
+        <button data-cat="hotel" class="cat-pill px-3 py-1 rounded-full text-xs font-medium transition shrink-0 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-blue-500 inline-block"></span>酒店住宿
+        </button>
+        <button data-cat="restaurant" class="cat-pill px-3 py-1 rounded-full text-xs font-medium transition shrink-0 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-orange-500 inline-block"></span>正餐美食
+        </button>
+        <button data-cat="cafe" class="cat-pill px-3 py-1 rounded-full text-xs font-medium transition shrink-0 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-pink-500 inline-block"></span>Cafe / 甜品
+        </button>
+        <button data-cat="attraction" class="cat-pill px-3 py-1 rounded-full text-xs font-medium transition shrink-0 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 flex items-center gap-1.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></span>景點打卡
+        </button>
+      </div>
+
+      <!-- 日程篩選與輔助開關 -->
+      <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        <div class="flex items-center bg-slate-100 p-0.5 rounded-xl shrink-0" id="dayFilters">
+          <button data-day="all" class="day-pill active px-2.5 py-1 rounded-lg text-xs font-semibold bg-white text-slate-900 shadow-sm transition">全部日程</button>
+          <button data-day="1" class="day-pill px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition">Day 1</button>
+          <button data-day="2" class="day-pill px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition">Day 2</button>
+          <button data-day="3" class="day-pill px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition">Day 3</button>
+          <button data-day="0" class="day-pill px-2.5 py-1 rounded-lg text-xs font-medium text-slate-600 hover:text-slate-900 transition">備案</button>
+        </div>
+
+        <!-- 路線連線開關 -->
+        <button id="routeToggleBtn" onclick="toggleRoute()" class="px-2.5 py-1 rounded-xl text-xs font-medium border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition shrink-0 flex items-center gap-1" title="將所選日程按順序畫出連線">
+          <span>🧵</span>
+          <span>行程連線</span>
+        </button>
+
+        <!-- 模擬星期幾（測試休息日提示） -->
+        <div class="flex items-center gap-1 bg-amber-50 border border-amber-200 rounded-xl px-2 py-1 shrink-0">
+          <span class="text-xs text-amber-800 font-medium">📅 檢查營業:</span>
+          <select id="weekdaySelect" onchange="changeSimulatedWeekday(this.value)" class="bg-transparent text-xs font-semibold text-amber-900 focus:outline-none cursor-pointer">
+            <option value="auto">今日系統星期</option>
+            <option value="0">星期日</option>
+            <option value="1">星期一</option>
+            <option value="2">星期二</option>
+            <option value="3">星期三</option>
+            <option value="4">星期四</option>
+            <option value="5">星期五</option>
+            <option value="6">星期六</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主工作區：左側清單（手機為底部抽屜） + 右側 Google 地圖 -->
+  <main class="flex-1 flex flex-col md:flex-row overflow-hidden relative">
+
+    <!-- 地圖點選座標提示橫幅（僅在點選模式顯示） -->
+    <div id="pickCoordBanner" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-[1000] bg-indigo-600 text-white px-4 py-2 rounded-full shadow-lg text-xs sm:text-sm font-medium flex items-center gap-3">
+      <span>🎯 請直接在 Google 地圖上點擊你想新增地點的位置</span>
+      <button onclick="cancelPickCoord()" class="bg-white/20 hover:bg-white/30 px-2.5 py-0.5 rounded-full text-xs">取消</button>
+    </div>
+
+    <!-- 路線距離資訊浮動膠囊 -->
+    <div id="routeInfoBanner" class="hidden absolute top-3 left-3 md:left-[435px] z-[900] bg-white/95 backdrop-blur border border-indigo-200 text-slate-800 px-3.5 py-2 rounded-2xl shadow-md text-xs">
+      <div class="font-bold text-indigo-700 flex items-center gap-1.5">
+        <span>🚗 路線預覽</span>
+        <span id="routeDayLabel"></span>
+      </div>
+      <div class="text-slate-600 mt-0.5" id="routeDistanceText">直線總距離約 0 km</div>
+    </div>
+
+    <!-- Google 地圖容器 -->
+    <div class="w-full h-[52%] md:h-full md:flex-1 order-1 md:order-2 relative z-10 bg-slate-200">
+      <div id="map" class="w-full h-full"></div>
+
+      <!-- 尚未設定 Google Maps API Key 或驗證失敗時的引導覆蓋層 -->
+      <div id="apiSetupOverlay" class="hidden absolute inset-0 z-30 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-slate-100 space-y-4">
+          <div class="flex items-start gap-3">
+            <div class="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center text-xl shrink-0">
+              🗺️
+            </div>
+            <div>
+              <h2 class="text-base sm:text-lg font-bold text-slate-900">連接 Google Maps API</h2>
+              <p class="text-xs text-slate-500 mt-0.5">輸入你的 Google Cloud API Key（儲存後會同步至共用行程，其他裝置無需再輸入）。</p>
+            </div>
+          </div>
+
+          <div id="authErrorAlert" class="hidden bg-rose-50 border border-rose-200 text-rose-800 text-xs p-3 rounded-xl">
+            ⚠️ <strong>Google Maps 驗證失敗：</strong>請檢查 API Key 是否正確，以及是否已在 Google Cloud 啟用 <strong>Maps JavaScript API</strong> 與 <strong>Places API (New)</strong>。
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Google Maps API Key</label>
+            <div class="flex gap-2">
+              <input type="password" id="overlayApiKeyInput" placeholder="AIzaSy..." class="flex-1 px-3 py-2 border border-slate-300 rounded-xl text-xs sm:text-sm font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500" />
+              <button onclick="saveApiKeyFromInput('overlayApiKeyInput')" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition shrink-0">
+                啟動地圖
+              </button>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between pt-1">
+            <span class="text-[11px] text-slate-400">3 人共用行程已連接 Firebase 即時同步</span>
+            <button onclick="dismissApiOverlay()" class="text-xs font-semibold text-slate-600 hover:text-slate-900 underline">
+              暫時跳過，先看清單
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 地圖左下角快速重設視角按鈕 -->
+      <button id="fitBoundsBtn" onclick="fitAllMarkers()" class="hidden absolute bottom-6 left-3 z-20 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-md rounded-xl px-3 py-2 text-xs font-semibold flex items-center gap-1.5 transition active:scale-95">
+        <span>🔍</span>
+        <span>顯示全部標記</span>
+      </button>
+    </div>
+
+    <!-- 側邊 / 底部地點清單面板 -->
+    <aside id="sidebarPanel" class="w-full h-[48%] md:h-full md:w-[390px] lg:w-[420px] bg-white border-t md:border-t-0 md:border-r border-slate-200 flex flex-col order-2 md:order-1 z-20 shadow-[0_-4px_20px_rgba(0,0,0,0.06)] md:shadow-none">
+      <!-- 搜尋與狀態列 -->
+      <div class="p-3 border-b border-slate-100 bg-slate-50/70 shrink-0">
+        <div class="relative">
+          <input type="text" id="searchInput" oninput="renderApp()" placeholder="篩選清單內餐廳、必食菜式或備註..." class="w-full pl-9 pr-8 py-2 bg-white border border-slate-200 rounded-xl text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition" />
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+          </svg>
+          <button id="clearSearchBtn" onclick="clearSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 text-xs">✕</button>
+        </div>
+
+        <!-- 排序與狀態提示列 -->
+        <div class="flex items-center justify-between mt-2 text-[11px] text-slate-500">
+          <div id="sortStatusText">排序：按行程日程順序</div>
+          <button id="demoGpsBtn" onclick="useDemoGps()" class="text-indigo-600 hover:underline font-medium">
+            模擬身處當地測試距離
+          </button>
+        </div>
+      </div>
+
+      <!-- 地點卡片列表 -->
+      <div id="placeList" class="flex-1 overflow-y-auto p-3 space-y-2.5">
+        <!-- 由 JS 動態渲染卡片 -->
+      </div>
+    </aside>
+  </main>
+
+  <!-- Toast 通知氣泡 -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-[2500] bg-slate-900 text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-full shadow-xl opacity-0 pointer-events-none transition-all duration-300 translate-y-2">
+    已複製到剪貼簿
+  </div>
+
+  <!-- Modal 1: 新增 / 編輯地點 -->
+  <div id="addModal" class="hidden fixed inset-0 z-[1500] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-2xl w-full max-w-lg max-h-[92vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+        <h2 id="addModalTitle" class="text-base font-bold text-slate-900">➕ 新增旅行地點</h2>
+        <button onclick="closeAddModal()" class="w-8 h-8 rounded-full hover:bg-slate-200 flex items-center justify-center text-slate-500">✕</button>
+      </div>
+
+      <form id="placeForm" onsubmit="savePlaceForm(event)" class="p-5 overflow-y-auto space-y-3.5 text-sm">
+        <input type="hidden" id="editPlaceId" />
+
+        <!-- Google Places (New) 智能搜尋區塊 -->
+        <div class="bg-gradient-to-r from-sky-50 to-indigo-50 p-3.5 rounded-2xl border border-indigo-200/80 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-bold text-indigo-950 flex items-center gap-1.5">
+              <span>🔍 Google 地點智能搜尋</span>
+              <span class="text-[10px] font-medium bg-white text-indigo-700 px-1.5 py-0.5 rounded-md border border-indigo-100">Places API (New)</span>
+            </label>
+          </div>
+
+          <!-- 1. PlaceAutocompleteElement 容器 -->
+          <div>
+            <div id="placeAutocompleteMount" class="rounded-xl bg-white border border-indigo-200 overflow-visible shadow-2xs">
+              <input type="text" id="fallbackSearchInput" placeholder="請先連接 Google Maps API Key 啟用自動完成搜尋..." disabled class="w-full px-3 py-2 bg-slate-50 text-slate-400 rounded-xl text-xs" />
+            </div>
+          </div>
+
+          <!-- 2. 文字 / Google Maps 網址解析搜尋列 -->
+          <div class="flex gap-1.5 pt-0.5">
+            <input type="text" id="googlePlaceUrlOrQueryInput" placeholder="或貼上含 @緯度,經度 的 Google Maps 網址 / 按鈕搜尋店名..." class="flex-1 px-3 py-1.5 bg-white border border-indigo-200 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/30" />
+            <button type="button" onclick="manualSearchGooglePlace()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shrink-0 transition">
+              搜尋/解析
+            </button>
+          </div>
+
+          <!-- 3. Vertex AI 聯網查營業時間、公休日、分類與自駕貼士 -->
+          <div class="pt-1 flex flex-wrap items-center justify-between gap-2">
+            <button type="button" id="aiEnrichBtn" onclick="enrichPlaceWithVertexAI()" class="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-700 hover:to-indigo-700 text-white text-xs font-bold shadow-xs flex items-center justify-center gap-1.5 transition active:scale-[0.99]">
+              <span>✨ AI 聯網查營業時間、公休日與自動分類</span>
+            </button>
+          </div>
+
+          <p id="placeSearchHint" class="text-[11px] text-slate-500 leading-relaxed">
+            輸入韓文/英文店名並點選下拉結果，或按上方 AI 按鈕上網自動分類與查核營業時間，儲存後即時同步至 3 部裝置。
+          </p>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">地點名稱 *</label>
+          <input type="text" id="fName" required placeholder="例如：姊妹麵條 / 濟州君悅酒店" class="w-full px-3 py-2 border border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">分類 *</label>
+            <select id="fCategory" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-indigo-500">
+              <option value="restaurant">🍽️ 正餐美食</option>
+              <option value="cafe">☕ Cafe / 甜品</option>
+              <option value="hotel">🏨 酒店住宿</option>
+              <option value="attraction">📸 景點打卡</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">安排日程</label>
+            <select id="fDay" class="w-full px-3 py-2 border border-slate-200 rounded-xl bg-white focus:outline-none focus:border-indigo-500">
+              <option value="1">Day 1</option>
+              <option value="2">Day 2</option>
+              <option value="3">Day 3</option>
+              <option value="0">備案 / 未排程</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 經緯度與地圖點選按鈕 -->
+        <div class="bg-slate-50 p-3 rounded-xl border border-slate-200/80">
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="text-xs font-semibold text-slate-700">經緯度座標 *</label>
+            <button type="button" onclick="startPickCoord()" class="text-xs bg-slate-800 hover:bg-slate-900 text-white px-2.5 py-1 rounded-lg font-medium transition">
+              🎯 在地圖上點選位置
+            </button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <input type="number" step="any" id="fLat" required placeholder="緯度 Lat (例: 33.4996)" class="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs" />
+            <input type="number" step="any" id="fLng" required placeholder="經度 Lng (例: 126.5312)" class="w-full px-3 py-1.5 bg-white border border-slate-200 rounded-lg text-xs" />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">營業時間</label>
+            <input type="text" id="fHours" placeholder="例：09:00 - 21:00" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">當地電話 / MapCode</label>
+            <input type="text" id="fMapcode" placeholder="例：064-727-1112" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs" />
+          </div>
+        </div>
+
+        <!-- 固定休息日 -->
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">固定休息日（搜尋後會嘗試自動勾選，當日自動變灰）</label>
+          <div class="flex flex-wrap gap-1.5 text-xs">
+            <label class="flex items-center gap-1 bg-slate-100 px-2.5 py-1 rounded-lg cursor-pointer"><input type="checkbox" name="closedDay" value="1"> 週一</label>
+            <label class="flex items-center gap-1 bg-slate-100 px-2.5 py-1 rounded-lg cursor-pointer"><input type="checkbox" name="closedDay" value="2"> 週二</label>
+            <label class="flex items-center gap-1 bg-slate-100 px-2.5 py-1 rounded-lg cursor-pointer"><input type="checkbox" name="closedDay" value="3"> 週三</label>
+            <label class="flex items-center gap-1 bg-slate-100 px-2.5 py-1 rounded-lg cursor-pointer"><input type="checkbox" name="closedDay" value="4"> 週四</label>
+            <label class="flex items-center gap-1 bg-slate-100 px-2.5 py-1 rounded-lg cursor-pointer"><input type="checkbox" name="closedDay" value="5"> 週五</label>
+            <label class="flex items-center gap-1 bg-slate-100 px-2.5 py-1 rounded-lg cursor-pointer"><input type="checkbox" name="closedDay" value="6"> 週六</label>
+            <label class="flex items-center gap-1 bg-slate-100 px-2.5 py-1 rounded-lg cursor-pointer"><input type="checkbox" name="closedDay" value="0"> 週日</label>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">必食推介 / 重點亮點</label>
+          <input type="text" id="fMustTry" placeholder="例：豬肉湯麵、白切肉、海景窗口位" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">泊車貼士 / 備註</label>
+          <input type="text" id="fParking" placeholder="例：門口有 5 個免費車位 / 需抽號碼牌排隊" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">完整地址（當地語言方便複製）</label>
+          <input type="text" id="fAddress" placeholder="輸入韓文/日文/英文地址" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs" />
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2 border-t border-slate-100">
+          <button type="button" onclick="closeAddModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">取消</button>
+          <button type="submit" class="px-5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm">儲存並即時同步</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 2: 匯入 / 匯出 JSON 與 Gemini Prompt 範本 -->
+  <div id="dataModal" class="hidden fixed inset-0 z-[1500] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+        <h2 class="text-base font-bold text-slate-900">📥 匯入 / 匯出行程資料 (JSON)</h2>
+        <button onclick="closeDataModal()" class="w-8 h-8 rounded-full hover:bg-slate-200 flex items-center justify-center text-slate-500">✕</button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4 text-xs sm:text-sm">
+        <div class="bg-amber-50 border border-amber-200 rounded-xl p-3">
+          <div class="flex items-center justify-between mb-1">
+            <span class="font-bold text-amber-900 text-xs">💡 批次匯入：叫 Gemini 幫你生成整批餐廳 JSON</span>
+            <button onclick="copyGeminiPrompt()" class="bg-amber-600 hover:bg-amber-700 text-white px-2.5 py-1 rounded-lg text-xs font-medium">複製指令</button>
+          </div>
+          <p class="text-[11px] text-amber-800 leading-relaxed">
+            匯入或重設後，資料會自動同步至 Firebase Realtime Database，3 部裝置都會更新。
+          </p>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="font-semibold text-slate-700 text-xs">目前行程 JSON 資料（可直接編輯或貼上新 JSON）：</label>
+            <button onclick="copyCurrentJson()" class="text-indigo-600 hover:underline text-xs font-semibold">📋 複製全部 JSON</button>
+          </div>
+          <textarea id="jsonTextarea" rows="10" class="w-full p-3 font-mono text-xs bg-slate-900 text-emerald-300 rounded-xl focus:outline-none"></textarea>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100">
+          <button onclick="resetToSampleData()" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 transition">
+            🔄 重設為濟州島示範資料
+          </button>
+
+          <div class="flex items-center gap-2">
+            <button onclick="importJsonData(true)" class="px-3.5 py-2 rounded-xl text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 transition">
+              ➕ 附加匯入
+            </button>
+            <button onclick="importJsonData(false)" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm transition">
+              ✅ 覆蓋並同步地圖
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal 3: Google Maps & Vertex AI API Key 管理 -->
+  <div id="apiKeyModal" class="hidden fixed inset-0 z-[1600] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-2xl w-full max-w-md shadow-2xl overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+        <h2 class="text-base font-bold text-slate-900">🔑 API Key 設定（地圖 + Vertex AI 聯網查資料）</h2>
+        <button onclick="closeApiKeyModal()" class="w-8 h-8 rounded-full hover:bg-slate-200 flex items-center justify-center text-slate-500">✕</button>
+      </div>
+
+      <div class="p-5 space-y-4 text-xs sm:text-sm">
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Google Maps API Key</label>
+          <input type="text" id="modalApiKeyInput" placeholder="AIzaSy..." class="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono text-xs focus:outline-none focus:border-indigo-500" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Vertex AI / OpenRouter Key（支援香港免 VPN 聯網查營業時間與分類）</label>
+          <input type="password" id="modalVertexKeyInput" placeholder="貼上 AIzaSy... 或 sk-or-v1-..." class="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono text-xs focus:outline-none focus:border-indigo-500" />
+          <p class="text-[11px] text-slate-500 mt-1">儲存後會同步至 Firebase 共用節點，另外 2 部裝置無需逐部重新輸入。</p>
+        </div>
+
+        <div class="bg-indigo-50/70 border border-indigo-100 rounded-xl p-3 text-[11px] text-indigo-950 space-y-1">
+          <div class="font-bold">必需啟用的 Google Cloud API：</div>
+          <ul class="list-disc pl-4 space-y-0.5">
+            <li><strong>Maps JavaScript API</strong> &amp; <strong>Places API (New)</strong></li>
+            <li><strong>Vertex AI / Agent Platform API</strong>（<code>gemini-2.5-flash</code> + Google Search）或 <strong>OpenRouter</strong></li>
+          </ul>
+        </div>
+
+        <div class="flex items-center justify-between pt-2 border-t border-slate-100">
+          <button onclick="clearSavedApiKey()" class="px-3 py-2 rounded-xl text-xs font-semibold text-rose-600 hover:bg-rose-50 transition">
+            清除已存 Key
+          </button>
+          <div class="flex items-center gap-2">
+            <button onclick="closeApiKeyModal()" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">取消</button>
+            <button onclick="saveAllKeysFromModal()" class="px-4 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm">
+              儲存並同步
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Firebase Modular SDK（即時同步核心） -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyA8vFEdxlUZOBuGUKXFI6-mD0jXlTn7Nxs",
+      authDomain: "jeju-travel-map-c2fb5.firebaseapp.com",
+      databaseURL: "https://jeju-travel-map-c2fb5-default-rtdb.asia-southeast1.firebasedatabase.app",
+      projectId: "jeju-travel-map-c2fb5",
+      storageBucket: "jeju-travel-map-c2fb5.firebasestorage.app",
+      messagingSenderId: "932066681925",
+      appId: "1:932066681925:web:95256f9b99904033706f2c",
+      measurementId: "G-FPD2PGFRXQ"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+    const placesRef = ref(db, 'travel_map_shared_v1/places');
+    const sharedApiKeyRef = ref(db, 'travel_map_shared_v1/mapsApiKey');
+    const sharedVertexKeyRef = ref(db, 'travel_map_shared_v1/vertexAiKey');
+
+    let hasInitializedFromCloud = false;
+
+    window.cloudSync = {
+      savePlaces(placesArray) {
+        set(placesRef, placesArray)
+          .then(() => {
+            window.updateSyncBadge(true, '☁️ 已即時同步');
+          })
+          .catch((err) => {
+            console.error('Firebase 寫入地點失敗:', err);
+            window.updateSyncBadge(false, '⚠️ 同步失敗');
+          });
+      },
+      saveSharedApiKey(apiKey) {
+        set(sharedApiKeyRef, apiKey || '')
+          .catch((err) => console.warn('同步共用 Maps API Key 失敗:', err));
+      },
+      saveSharedVertexKey(vertexKey) {
+        set(sharedVertexKeyRef, vertexKey || '')
+          .catch((err) => console.warn('同步共用 Vertex AI Key 失敗:', err));
+      }
+    };
+
+    // 監聽雲端共用 Maps API Key
+    onValue(sharedApiKeyRef, (snapshot) => {
+      const cloudKey = snapshot.val();
+      if (cloudKey && typeof cloudKey === 'string' && cloudKey.trim()) {
+        const currentLocal = window.getSavedApiKey ? window.getSavedApiKey() : '';
+        if (cloudKey.trim() !== currentLocal) {
+          window.applySyncedApiKey(cloudKey.trim());
+        }
+      }
+    });
+
+    // 監聽雲端共用 Vertex AI API Key
+    onValue(sharedVertexKeyRef, (snapshot) => {
+      const cloudVertexKey = snapshot.val();
+      if (cloudVertexKey && typeof cloudVertexKey === 'string' && cloudVertexKey.trim()) {
+        window.applySyncedVertexKey(cloudVertexKey.trim());
+      }
+    });
+
+    // 即時監聽 3 部裝置共用的地點清單
+    onValue(
+      placesRef,
+      (snapshot) => {
+        window.updateSyncBadge(true, '☁️ 即時同步中');
+        const val = snapshot.val();
+        if (Array.isArray(val) && val.length > 0) {
+          window.applySyncedPlaces(val, hasInitializedFromCloud);
+          hasInitializedFromCloud = true;
+        } else if (!hasInitializedFromCloud) {
+          hasInitializedFromCloud = true;
+          const initial = window.getInitialPlacesForSeed();
+          window.applySyncedPlaces(initial, false);
+          set(placesRef, initial).catch((err) => console.error('初始化雲端行程失敗:', err));
+        }
+      },
+      (error) => {
+        console.error('Firebase 監聽錯誤:', error);
+        window.updateSyncBadge(false, '⚠️ 雲端連線異常');
+      }
+    );
+  </script>
+
+  <script>
+    // ==========================================
+    // 1. 常數與預設示範資料：濟州島 3 日自駕美食之旅
+    // ==========================================
+    const STORAGE_KEY = 'travel_map_places_v1';
+    const API_KEY_STORAGE = 'google_maps_api_key_v1';
+    const VERTEX_KEY_STORAGE = 'vertex_ai_api_key_v1';
+
+    const SAMPLE_PLACES = [
+      {
+        id: 'p1',
+        name: '濟州君悅酒店 (Grand Hyatt Jeju)',
+        category: 'hotel',
+        day: 1,
+        lat: 33.4856,
+        lng: 126.4814,
+        hours: '24 小時入住 (Check-in 15:00)',
+        closedDays: [],
+        address: '제주특별자치도 제주시 노연로 12',
+        mapcodeOrPhone: '064-907-1234',
+        parkingNote: '住客免費室內停車場，車位極充足',
+        mustTry: '38 樓 Sky View 景觀、樓下有大型免稅店與美食街',
+        notes: '全程 Base 酒店，距離機場僅 10 分鐘車程',
+        visited: true
+      },
+      {
+        id: 'p2',
+        name: '姊妹麵條 (자매국수)',
+        category: 'restaurant',
+        day: 1,
+        lat: 33.4985,
+        lng: 126.4589,
+        hours: '09:00 - 18:00 (14:30-16:00 午休)',
+        closedDays: [3],
+        address: '제주특별자치도 제주시 항골남길 46',
+        mapcodeOrPhone: '064-746-2222',
+        parkingNote: '店旁有專屬大型免費停車場',
+        mustTry: '豬肉湯麵 (고기국수)、拌麵 + 白切肉拼盤',
+        notes: '建議用 CatchTable 提早遙距取號，避開正午排隊潮',
+        visited: false
+      },
+      {
+        id: 'p3',
+        name: '涯月邑 Cafe Knotted & Randy’s Donuts',
+        category: 'cafe',
+        day: 1,
+        lat: 33.4628,
+        lng: 126.3095,
+        hours: '10:00 - 20:00',
+        closedDays: [],
+        address: '제주특별자치도 제주시 애월읍 애월로1길 24-9',
+        mapcodeOrPhone: '064-799-0610',
+        parkingNote: '涯月海邊公營停車場（前 30 分鐘免費）',
+        mustTry: '鮮忌廉冬甩、海景露台打卡',
+        notes: '黃昏時段睇日落一流，海風較大記得帶外套',
+        visited: false
+      },
+      {
+        id: 'p4',
+        name: '숙성도 熟成到黑毛豬 (노형본관)',
+        category: 'restaurant',
+        day: 1,
+        lat: 33.4851,
+        lng: 126.4795,
+        hours: '11:30 - 22:00',
+        closedDays: [],
+        address: '제주특별자치도 제주시 원노형로 41',
+        mapcodeOrPhone: '064-711-5212',
+        parkingNote: '附近付費停車場，步行回君悅酒店只需 4 分鐘',
+        mustTry: '720小時熟成帶骨里肌、泡菜燉肉湯',
+        notes: '店員全程代烤，下午 16:00 前去取晚市現場籌最穩陣',
+        visited: false
+      },
+      {
+        id: 'p5',
+        name: '城山日出峰 (성산일출봉)',
+        category: 'attraction',
+        day: 2,
+        lat: 33.4581,
+        lng: 126.9425,
+        hours: '07:00 - 20:00',
+        closedDays: [1],
+        address: '제주특별자치도 서귀포시 성산읍 일출로 284-12',
+        mapcodeOrPhone: '064-783-0959',
+        parkingNote: '入口處大型免費停車場',
+        mustTry: '登頂睇火山口（約 25 分鐘）、免費路線睇海女表演',
+        notes: '朝早光線最靚且無咁曬',
+        visited: false
+      },
+      {
+        id: 'p6',
+        name: '明珍鮑魚 (명진전복)',
+        category: 'restaurant',
+        day: 2,
+        lat: 33.5245,
+        lng: 126.8548,
+        hours: '09:30 - 21:30',
+        closedDays: [2],
+        address: '제주특별자치도 제주시 구좌읍 해맞이해안로 1282',
+        mapcodeOrPhone: '064-782-9944',
+        parkingNote: '餐廳正前方海邊空地可免費泊車',
+        mustTry: '鮑魚石鍋飯 (전복돌솥밥)、烤活鮑魚',
+        notes: '坐靠窗位直望無敵海景，每份石鍋飯跟一條烤青花魚',
+        visited: false
+      },
+      {
+        id: 'p7',
+        name: 'London Bagel Museum 濟州店',
+        category: 'cafe',
+        day: 2,
+        lat: 33.5539,
+        lng: 126.7154,
+        hours: '08:00 - 18:00',
+        closedDays: [],
+        address: '제주특별자치도 제주시 구좌읍 동복로 85',
+        mapcodeOrPhone: '010-0000-0000',
+        parkingNote: '店旁有專用停車場（車位緊張，建議早到）',
+        mustTry: '蔥蒜忌廉芝士 Bagel、蘑菇濃湯',
+        notes: '外賣隊伍比堂食快好多，買完可拎去隔離海邊食',
+        visited: false
+      },
+      {
+        id: 'p8',
+        name: '柱狀節理帶 (주상절리대)',
+        category: 'attraction',
+        day: 3,
+        lat: 33.2377,
+        lng: 126.4251,
+        hours: '09:00 - 18:00',
+        closedDays: [],
+        address: '제주특별자치도 서귀포시 이어도로 36-30',
+        mapcodeOrPhone: '064-738-1521',
+        parkingNote: '景區停車場（小型車約 2,000 韓元）',
+        mustTry: '六角形火山岩柱海浪奇觀',
+        notes: '木棧道平坦好行，約 30-40 分鐘行完',
+        visited: false
+      },
+      {
+        id: 'p9',
+        name: '偶來市場 (서귀포 매일올레시장)',
+        category: 'restaurant',
+        day: 3,
+        lat: 33.2496,
+        lng: 126.5637,
+        hours: '07:00 - 21:00',
+        closedDays: [],
+        address: '제주특별자치도 서귀포시 중앙로62번길 18',
+        mapcodeOrPhone: '064-762-1949',
+        parkingNote: '市場公營立體停車場（首 1 小時免費）',
+        mustTry: '橘子麻糬、黑毛豬炸豬排、蒜香炸雞',
+        notes: '買手信同掃街必去，大部份檔口收信用卡',
+        visited: false
+      },
+      {
+        id: 'p10',
+        name: '雨天備案：Arte Museum 沉浸式光影展',
+        category: 'attraction',
+        day: 0,
+        lat: 33.3965,
+        lng: 126.3452,
+        hours: '10:00 - 20:00',
+        closedDays: [],
+        address: '제주특별자치도 제주시 애월읍 어림비로 478',
+        mapcodeOrPhone: '1899-5008',
+        parkingNote: '大型免費戶外停車場',
+        mustTry: 'Waterfall 巨型瀑布光影區、Tea Bar',
+        notes: '落雨或大風時最佳室內替代行程，停留約 1.5 小時',
+        visited: false
+      }
+    ];
+
+    const CATEGORY_CONFIG = {
+      hotel: {
+        label: '酒店住宿',
+        color: '#3b82f6',
+        bgLight: 'bg-blue-50 text-blue-700 border-blue-200',
+        emoji: '🏨'
+      },
+      restaurant: {
+        label: '正餐美食',
+        color: '#f97316',
+        bgLight: 'bg-orange-50 text-orange-700 border-orange-200',
+        emoji: '🍽️'
+      },
+      cafe: {
+        label: 'Cafe / 甜品',
+        color: '#ec4899',
+        bgLight: 'bg-pink-50 text-pink-700 border-pink-200',
+        emoji: '☕'
+      },
+      attraction: {
+        label: '景點打卡',
+        color: '#10b981',
+        bgLight: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        emoji: '📸'
+      }
+    };
+
+    const WEEKDAY_NAMES = ['週日', '週一', '週二', '週三', '週四', '週五', '週六'];
+
+    const NEW_PLACE_FIELDS = [
+      'id',
+      'displayName',
+      'formattedAddress',
+      'location',
+      'nationalPhoneNumber',
+      'internationalPhoneNumber',
+      'regularOpeningHours',
+      'types',
+      'rating',
+      'userRatingCount'
+    ];
+
+    // ==========================================
+    // 2. 應用程式狀態 (State)
+    // ==========================================
+    let places = [];
+    let activeCategory = 'all';
+    let activeDay = 'all';
+    let showRoute = false;
+    let simulatedWeekday = 'auto';
+    let userLocation = null;
+    let isPickCoordMode = false;
+    let selectedPlaceId = null;
+
+    let gMap = null;
+    let gMarkers = {};
+    let gInfoWindow = null;
+    let gRoutePolyline = null;
+    let gUserMarker = null;
+    let gPlacesLib = null;
+    let gPlaceAutocompleteEl = null;
+    let isGoogleMapsReady = false;
+    let activeLoadedApiKey = '';
+    let tempFetchedPoi = null;
+
+    // ==========================================
+    // 3. 雲端同步回呼介面
+    // ==========================================
+    window.getSavedApiKey = function () {
+      try {
+        return localStorage.getItem(API_KEY_STORAGE) || '';
+      } catch (e) {
+        return '';
+      }
+    };
+
+    window.getInitialPlacesForSeed = function () {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(SAMPLE_PLACES));
+    };
+
+    window.applySyncedPlaces = function (cloudPlaces, notifyUpdate) {
+      places = cloudPlaces;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(places));
+      } catch (e) {}
+      renderApp();
+      if (notifyUpdate) {
+        showToast('☁️ 已同步最新行程更新');
+      }
+    };
+
+    window.applySyncedApiKey = function (syncedKey) {
+      try {
+        localStorage.setItem(API_KEY_STORAGE, syncedKey);
+      } catch (e) {}
+      document.getElementById('apiSetupOverlay').classList.add('hidden');
+      if (syncedKey && syncedKey !== activeLoadedApiKey) {
+        loadGoogleMapsScript(syncedKey);
+      }
+    };
+
+    window.updateSyncBadge = function (online, text) {
+      const badge = document.getElementById('syncStatusBadge');
+      const dot = document.getElementById('syncStatusDot');
+      const label = document.getElementById('syncStatusLabel');
+      if (!badge || !dot || !label) return;
+      badge.classList.remove('hidden');
+      if (online) {
+        badge.className = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-semibold';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500 inline-block';
+      } else {
+        badge.className = 'flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-rose-50 text-rose-800 border border-rose-200 text-xs font-semibold';
+        dot.className = 'w-2 h-2 rounded-full bg-rose-500 inline-block';
+      }
+      label.textContent = text;
+    };
+
+    // ==========================================
+    // 4. 初始化與 Google Maps SDK 動態載入
+    // ==========================================
+    function init() {
+      places = window.getInitialPlacesForSeed();
+      setupFilterListeners();
+      renderApp();
+
+      const savedKey = window.getSavedApiKey();
+      if (savedKey) {
+        updateApiKeyBadge(true);
+        document.getElementById('apiSetupOverlay').classList.add('hidden');
+        loadGoogleMapsScript(savedKey);
+      } else {
+        updateApiKeyBadge(false);
+        document.getElementById('apiSetupOverlay').classList.remove('hidden');
+      }
+    }
+
+    function updateApiKeyBadge(connected) {
+      const btn = document.getElementById('apiKeyStatusBtn');
+      const dot = document.getElementById('apiKeyStatusDot');
+      const label = document.getElementById('apiKeyStatusLabel');
+
+      if (connected) {
+        btn.className =
+          'flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs sm:text-sm font-medium transition active:scale-95';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-500 inline-block';
+        label.textContent = 'Google Maps 已連接';
+      } else {
+        btn.className =
+          'flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 text-xs sm:text-sm font-semibold transition active:scale-95';
+        dot.className = 'w-2 h-2 rounded-full bg-amber-500 inline-block';
+        label.textContent = '🔑 API 設定';
+      }
+    }
+
+    window.gm_authFailure = function () {
+      isGoogleMapsReady = false;
+      updateApiKeyBadge(false);
+      document.getElementById('authErrorAlert').classList.remove('hidden');
+      document.getElementById('apiSetupOverlay').classList.remove('hidden');
+      document.getElementById('fitBoundsBtn').classList.add('hidden');
+      showToast('❌ Google Maps API Key 驗證失敗，請檢查設定');
+    };
+
+    function loadGoogleMapsScript(apiKey) {
+      if (apiKey === activeLoadedApiKey && isGoogleMapsReady) return;
+      const existingScript = document.getElementById('google-maps-sdk');
+      if (existingScript) {
+        existingScript.remove();
+      }
+      isGoogleMapsReady = false;
+      activeLoadedApiKey = apiKey;
+
+      const script = document.createElement('script');
+      script.id = 'google-maps-sdk';
+      script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&libraries=places&language=zh-TW&loading=async&callback=onGoogleMapsLoaded`;
+      script.async = true;
+      script.defer = true;
+      script.onerror = function () {
+        document.getElementById('authErrorAlert').classList.remove('hidden');
+        document.getElementById('apiSetupOverlay').classList.remove('hidden');
+        showToast('無法載入 Google Maps SDK，請檢查網路連線');
+      };
+      document.head.appendChild(script);
+    }
+
+    window.onGoogleMapsLoaded = async function () {
+      try {
+        const [{ Map, InfoWindow }, placesLib] = await Promise.all([
+          google.maps.importLibrary('maps'),
+          google.maps.importLibrary('places')
+        ]);
+
+        gPlacesLib = placesLib;
+        isGoogleMapsReady = true;
+
+        document.getElementById('authErrorAlert').classList.add('hidden');
+        document.getElementById('apiSetupOverlay').classList.add('hidden');
+        document.getElementById('fitBoundsBtn').classList.remove('hidden');
+        updateApiKeyBadge(true);
+
+        gMap = new Map(document.getElementById('map'), {
+          center: { lat: 33.42, lng: 126.55 },
+          zoom: 10,
+          mapTypeControl: true,
+          mapTypeControlOptions: {
+            position: google.maps.ControlPosition.TOP_RIGHT
+          },
+          streetViewControl: true,
+          fullscreenControl: false,
+          clickableIcons: true
+        });
+
+        gInfoWindow = new InfoWindow({
+          maxWidth: 310
+        });
+
+        await initNewPlacesAutocomplete();
+
+        gMap.addListener('click', function (e) {
+          if (isPickCoordMode && e.latLng) {
+            const lat = Number(e.latLng.lat().toFixed(6));
+            const lng = Number(e.latLng.lng().toFixed(6));
+            document.getElementById('fLat').value = lat;
+            document.getElementById('fLng').value = lng;
+            cancelPickCoord();
+            document.getElementById('addModal').classList.remove('hidden');
+            showToast(`已擷取座標：${lat}, ${lng}`);
+            return;
+          }
+
+          if (e.placeId) {
+            e.stop();
+            handleNativePoiClickNew(e.placeId);
+          }
+        });
+
+        renderApp();
+        setTimeout(() => fitAllMarkers(), 250);
+        showToast('✅ Google Maps 與 Places API (New) 已載入！');
+      } catch (err) {
+        console.error('初始化 Google Maps 失敗:', err);
+      }
+    };
+
+    function getSavedVertexKey() {
+      try {
+        return localStorage.getItem(VERTEX_KEY_STORAGE) || '';
+      } catch (e) {
+        return '';
+      }
+    }
+
+    window.applySyncedVertexKey = function (syncedVertexKey) {
+      try {
+        localStorage.setItem(VERTEX_KEY_STORAGE, syncedVertexKey);
+      } catch (e) {}
+    };
+
+    function saveAllKeysFromModal() {
+      const mapsVal = document.getElementById('modalApiKeyInput').value.trim();
+      const vertexVal = document.getElementById('modalVertexKeyInput').value.trim();
+
+      if (vertexVal) {
+        try { localStorage.setItem(VERTEX_KEY_STORAGE, vertexVal); } catch (e) {}
+        if (window.cloudSync) window.cloudSync.saveSharedVertexKey(vertexVal);
+      }
+
+      if (mapsVal) {
+        saveApiKeyFromInput('modalApiKeyInput');
+      } else {
+        closeApiKeyModal();
+        showToast('✅ 已儲存並同步 AI Key 設定');
+      }
+    }
+
+    async function enrichPlaceWithVertexAI() {
+      const nameInput = document.getElementById('fName').value.trim();
+      const queryInput = document.getElementById('googlePlaceUrlOrQueryInput').value.trim();
+      const targetQuery = nameInput || queryInput;
+      const hintEl = document.getElementById('placeSearchHint');
+
+      if (!targetQuery) {
+        showToast('請先輸入店名或地點名稱，AI 才能上網查詢');
+        return;
+      }
+
+      const apiKey = getSavedVertexKey();
+      if (!apiKey) {
+        openApiKeyModal();
+        showToast('請先在「AI API Key」貼上金鑰並儲存');
+        return;
+      }
+
+      const btn = document.getElementById('aiEnrichBtn');
+      const origHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = '<span>⏳ AI 正在聯網查詢營業時間、公休日與分類...</span>';
+
+      const existingLat = document.getElementById('fLat').value.trim();
+      const existingLng = document.getElementById('fLng').value.trim();
+      const existingAddr = document.getElementById('fAddress').value.trim();
+
+      const prompt = `你是濟州島自駕旅遊資料助手。請上網搜尋「${targetQuery}」${existingAddr ? `（地址：${existingAddr}）` : ''}的最新資訊，並只回傳一個合法 JSON 物件（不要用 markdown 包裹，不要加多餘文字），欄位如下：
+{
+  "name": "建議顯示名稱（可含韓文或中英對照）",
+  "category": "只能是 restaurant / cafe / hotel / attraction 其中之一",
+  "day": 1,
+  "lat": ${existingLat ? Number(existingLat) : 33.4996},
+  "lng": ${existingLng ? Number(existingLng) : 126.5312},
+  "hours": "營業時間與午休/最後點餐簡述（例：09:00 - 18:00，14:30-16:00 午休）",
+  "closedDays": [3],
+  "address": "完整地址",
+  "mapcodeOrPhone": "當地電話",
+  "mustTry": "必食菜式或景點重點（繁體中文簡潔重點）",
+  "parkingNote": "泊車或排隊/預約貼士（繁體中文簡潔重點）"
+}
+說明：closedDays 陣列元素為 JS 星期數字（0=週日, 1=週一, 2=週二, 3=週三, 4=週四, 5=週五, 6=週六），無固定休息填 []。若你已知道更準確的濟州島經緯度，請提供準確數值。`;
+
+      try {
+        let rawText = '';
+
+        if (apiKey.startsWith('sk-or-')) {
+          const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${apiKey}`,
+              'HTTP-Referer': window.location.origin,
+              'X-Title': 'Jeju Travel Planner Map'
+            },
+            body: JSON.stringify({
+              model: 'google/gemini-2.5-flash:online',
+              messages: [{ role: 'user', content: prompt }],
+              temperature: 0.2
+            })
+          });
+
+          if (!res.ok) {
+            const errJson = await res.json().catch(() => ({}));
+            const msg = errJson?.error?.message || `HTTP ${res.status}`;
+            throw new Error(msg);
+          }
+
+          const data = await res.json();
+          rawText = data?.choices?.[0]?.message?.content?.trim() || '';
+        } else {
+          const endpoints = [
+            `https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+            `https://us-central1-aiplatform.googleapis.com/v1/projects/trevel-map-517812/locations/us-central1/publishers/google/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+            `https://us-central1-aiplatform.googleapis.com/v1/projects/jeju-travel-map-c2fb5/locations/us-central1/publishers/google/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`
+          ];
+
+          let lastErrMsg = '';
+          let successData = null;
+
+          for (const url of endpoints) {
+            const res = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [{ role: 'user', parts: [{ text: prompt }] }],
+                tools: [{ google_search: {} }],
+                generationConfig: { temperature: 0.2 }
+              })
+            });
+
+            if (res.ok) {
+              successData = await res.json();
+              break;
+            } else {
+              const errJson = await res.json().catch(() => ({}));
+              lastErrMsg = errJson?.error?.message || `HTTP ${res.status}`;
+            }
+          }
+
+          if (!successData) {
+            throw new Error(lastErrMsg || 'Vertex AI 端點驗證失敗');
+          }
+
+          rawText =
+            successData?.candidates?.[0]?.content?.parts
+              ?.map((p) => p.text || '')
+              .join('\n')
+              .trim() || '';
+        }
+
+        const jsonMatch = rawText.match(/\{[\s\S]*\}/);
+        if (!jsonMatch) {
+          throw new Error('未能從 AI 回覆擷取 JSON 格式');
+        }
+
+        const info = JSON.parse(jsonMatch[0]);
+
+        if (info.name) document.getElementById('fName').value = info.name;
+        if (['restaurant', 'cafe', 'hotel', 'attraction'].includes(info.category)) {
+          document.getElementById('fCategory').value = info.category;
+        }
+        if ([0, 1, 2, 3].includes(Number(info.day))) {
+          document.getElementById('fDay').value = String(Number(info.day));
+        }
+        if (!existingLat && typeof info.lat === 'number' && !isNaN(info.lat)) {
+          document.getElementById('fLat').value = Number(info.lat.toFixed(6));
+        }
+        if (!existingLng && typeof info.lng === 'number' && !isNaN(info.lng)) {
+          document.getElementById('fLng').value = Number(info.lng.toFixed(6));
+        }
+        if (info.hours) document.getElementById('fHours').value = info.hours;
+        if (info.address) document.getElementById('fAddress').value = info.address;
+        if (info.mapcodeOrPhone) document.getElementById('fMapcode').value = info.mapcodeOrPhone;
+        if (info.mustTry) document.getElementById('fMustTry').value = info.mustTry;
+        if (info.parkingNote) document.getElementById('fParking').value = info.parkingNote;
+
+        const closedSet = new Set(Array.isArray(info.closedDays) ? info.closedDays.map((n) => parseInt(n, 10)) : []);
+        document.querySelectorAll('input[name="closedDay"]').forEach((cb) => {
+          cb.checked = closedSet.has(parseInt(cb.value, 10));
+        });
+
+        if (hintEl) {
+          hintEl.className = 'text-[11px] text-emerald-700 font-medium leading-relaxed';
+          hintEl.textContent = '✅ AI 已聯網查核並自動填好營業資訊與分類，請核對後按「儲存並即時同步」。';
+        }
+        showToast('✨ AI 已聯網查核並自動填入資料！');
+      } catch (err) {
+        console.error('AI 查詢失敗:', err);
+        const detail = err?.message ? String(err.message).slice(0, 140) : '未知錯誤';
+        if (hintEl) {
+          hintEl.className = 'text-[11px] text-rose-600 font-medium leading-relaxed break-all';
+          hintEl.textContent = `❌ 錯誤原因：${detail}`;
+        }
+        showToast(`❌ AI 查詢失敗：${detail}`);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
+      }
+    }
+
+    function openApiKeyModal() {
+      document.getElementById('modalApiKeyInput').value = window.getSavedApiKey();
+      document.getElementById('modalVertexKeyInput').value = getSavedVertexKey();
+      document.getElementById('apiKeyModal').classList.remove('hidden');
+    }
+
+    function closeApiKeyModal() {
+      document.getElementById('apiKeyModal').classList.add('hidden');
+    }
+
+    function dismissApiOverlay() {
+      document.getElementById('apiSetupOverlay').classList.add('hidden');
+    }
+
+    function saveApiKeyFromInput(inputId) {
+      const val = document.getElementById(inputId).value.trim();
+      if (!val) {
+        showToast('請輸入有效的 Google Maps API Key');
+        return;
+      }
+      try {
+        localStorage.setItem(API_KEY_STORAGE, val);
+      } catch (e) {}
+      if (window.cloudSync) {
+        window.cloudSync.saveSharedApiKey(val);
+      }
+      closeApiKeyModal();
+      document.getElementById('apiSetupOverlay').classList.add('hidden');
+      showToast('正在連接 Google Maps 並同步設定...');
+      loadGoogleMapsScript(val);
+    }
+
+    function clearSavedApiKey() {
+      try {
+        localStorage.removeItem(API_KEY_STORAGE);
+        localStorage.removeItem(VERTEX_KEY_STORAGE);
+      } catch (e) {}
+      if (window.cloudSync) {
+        window.cloudSync.saveSharedApiKey('');
+        window.cloudSync.saveSharedVertexKey('');
+      }
+      isGoogleMapsReady = false;
+      activeLoadedApiKey = '';
+      updateApiKeyBadge(false);
+      closeApiKeyModal();
+      document.getElementById('overlayApiKeyInput').value = '';
+      document.getElementById('apiSetupOverlay').classList.remove('hidden');
+      showToast('已清除已存 API Key');
+    }
+
+    // ==========================================
+    // 5. Places API (New) 搜尋、網址解析與 POI 詳情
+    // ==========================================
+    async function initNewPlacesAutocomplete() {
+      const mount = document.getElementById('placeAutocompleteMount');
+      if (!mount || !gPlacesLib || !gPlacesLib.PlaceAutocompleteElement) return;
+
+      mount.innerHTML = '';
+
+      const autocompleteEl = new gPlacesLib.PlaceAutocompleteElement({
+        locationBias: gMap ? gMap.getCenter() : { lat: 33.42, lng: 126.55 }
+      });
+
+      autocompleteEl.id = 'newPlaceAutocompleteEl';
+      autocompleteEl.setAttribute('placeholder', '輸入韓文/中文/英文店名（例：자매국수 / 성산일출봉）...');
+      mount.appendChild(autocompleteEl);
+      gPlaceAutocompleteEl = autocompleteEl;
+
+      autocompleteEl.addEventListener('gmp-select', async (event) => {
+        try {
+          const placePrediction = event.placePrediction;
+          if (!placePrediction) return;
+          const place = placePrediction.toPlace();
+          await place.fetchFields({ fields: NEW_PLACE_FIELDS });
+          applyNewPlaceToForm(place);
+        } catch (err) {
+          console.error('Places API (New) fetchFields 失敗:', err);
+          showToast('❌ 讀取地點詳情失敗，請確認已啟用 Places API (New)');
+        }
+      });
+
+      if (gMap) {
+        gMap.addListener('idle', () => {
+          if (gPlaceAutocompleteEl && gMap.getCenter()) {
+            gPlaceAutocompleteEl.locationBias = gMap.getCenter();
+          }
+        });
+      }
+    }
+
+    async function manualSearchGooglePlace() {
+      const query = document.getElementById('googlePlaceUrlOrQueryInput').value.trim();
+      if (!query) {
+        showToast('請在上方搜尋框輸入店名，或在此貼上 Google Maps 網址');
+        return;
+      }
+
+      const coordMatch = query.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/);
+      const placeNameMatch = query.match(/\/place\/([^\/@?]+)/);
+
+      if (coordMatch) {
+        const lat = parseFloat(coordMatch[1]);
+        const lng = parseFloat(coordMatch[2]);
+        document.getElementById('fLat').value = lat;
+        document.getElementById('fLng').value = lng;
+
+        if (placeNameMatch && placeNameMatch[1]) {
+          const decodedName = decodeURIComponent(placeNameMatch[1].replace(/\+/g, ' '));
+          document.getElementById('fName').value = decodedName;
+
+          if (isGoogleMapsReady && gPlacesLib && gPlacesLib.Place && gPlacesLib.Place.searchByText) {
+            try {
+              const { places: foundPlaces } = await gPlacesLib.Place.searchByText({
+                textQuery: decodedName,
+                fields: NEW_PLACE_FIELDS,
+                locationBias: {
+                  center: { lat, lng },
+                  radius: 400
+                },
+                maxResultCount: 1
+              });
+              if (foundPlaces && foundPlaces[0]) {
+                applyNewPlaceToForm(foundPlaces[0]);
+                return;
+              }
+            } catch (err) {}
+          }
+        }
+        showToast(`✅ 已從網址擷取座標 (${lat.toFixed(4)}, ${lng.toFixed(4)})`);
+        return;
+      }
+
+      if (/^https?:\/\/(maps\.app\.goo\.gl|goo\.gl\/maps)/i.test(query)) {
+        showToast('短網址無法直接解析，請打開該連結並複製「店名」到上方搜尋框');
+        return;
+      }
+
+      if (!isGoogleMapsReady || !gPlacesLib || !gPlacesLib.Place) {
+        showToast('請先連接 Google Maps API Key 以啟用店名搜尋');
+        return;
+      }
+
+      try {
+        showToast('正在透過 Places API (New) 搜尋地點...');
+        const request = {
+          textQuery: query,
+          fields: NEW_PLACE_FIELDS,
+          maxResultCount: 1
+        };
+        if (gMap && gMap.getCenter()) {
+          request.locationBias = gMap.getCenter();
+        }
+
+        const { places: results } = await gPlacesLib.Place.searchByText(request);
+        if (results && results.length > 0) {
+          applyNewPlaceToForm(results[0]);
+        } else {
+          showToast('找不到相符地點，請嘗試加入地區名稱（例：제주 자매국수）');
+        }
+      } catch (err) {
+        console.error('Place.searchByText 失敗:', err);
+        showToast('❌ 搜尋失敗，請確認 Google Cloud 已啟用 Places API (New)');
+      }
+    }
+
+    function guessCategoryFromTypes(types = []) {
+      if (types.includes('lodging')) return 'hotel';
+      if (types.includes('cafe') || types.includes('bakery')) return 'cafe';
+      if (
+        types.includes('restaurant') ||
+        types.includes('food') ||
+        types.includes('meal_takeaway') ||
+        types.includes('meal_delivery')
+      ) {
+        return 'restaurant';
+      }
+      return 'attraction';
+    }
+
+    function parseOpeningHoursAndClosedDays(openingHours) {
+      let hoursSummary = '';
+      const closedDays = new Set();
+
+      if (!openingHours) return { hoursSummary, closedDays: [] };
+
+      const lines = openingHours.weekdayDescriptions || openingHours.weekday_text;
+      if (Array.isArray(lines) && lines.length === 7) {
+        const googleIdxToJsDay = [1, 2, 3, 4, 5, 6, 0];
+        const openTexts = [];
+
+        lines.forEach((line, idx) => {
+          const lower = line.toLowerCase();
+          if (lower.includes('休息') || lower.includes('closed') || lower.includes('휴무')) {
+            closedDays.add(googleIdxToJsDay[idx]);
+          } else {
+            const parts = line.split(/:\s*/);
+            if (parts[1]) openTexts.push(parts[1]);
+          }
+        });
+
+        if (openTexts.length > 0) {
+          hoursSummary = openTexts[0];
+        }
+      }
+
+      return {
+        hoursSummary,
+        closedDays: Array.from(closedDays)
+      };
+    }
+
+    function applyNewPlaceToForm(place) {
+      const displayName = place.displayName || place.name || '';
+      if (displayName) {
+        document.getElementById('fName').value = displayName;
+      }
+      if (place.location) {
+        const lat = typeof place.location.lat === 'function' ? place.location.lat() : place.location.lat;
+        const lng = typeof place.location.lng === 'function' ? place.location.lng() : place.location.lng;
+        document.getElementById('fLat').value = Number(lat.toFixed(6));
+        document.getElementById('fLng').value = Number(lng.toFixed(6));
+      }
+      if (place.formattedAddress) {
+        document.getElementById('fAddress').value = place.formattedAddress;
+      }
+      const phone = place.nationalPhoneNumber || place.internationalPhoneNumber || '';
+      if (phone) {
+        document.getElementById('fMapcode').value = phone;
+      }
+      if (Array.isArray(place.types)) {
+        document.getElementById('fCategory').value = guessCategoryFromTypes(place.types);
+      }
+
+      const { hoursSummary, closedDays } = parseOpeningHoursAndClosedDays(place.regularOpeningHours);
+      if (hoursSummary) {
+        document.getElementById('fHours').value = hoursSummary;
+      }
+
+      document.querySelectorAll('input[name="closedDay"]').forEach((cb) => {
+        cb.checked = closedDays.includes(parseInt(cb.value, 10));
+      });
+
+      const ratingNote = place.rating ? `（Google 評分 ${place.rating}⭐）` : '';
+      showToast(`✅ 已自動填入「${displayName}」資料${ratingNote}`);
+    }
+
+    async function handleNativePoiClickNew(placeId) {
+      if (!gPlacesLib || !gPlacesLib.Place) return;
+      try {
+        const place = new gPlacesLib.Place({ id: placeId });
+        await place.fetchFields({ fields: NEW_PLACE_FIELDS });
+        if (!place.location) return;
+
+        const { hoursSummary, closedDays } = parseOpeningHoursAndClosedDays(place.regularOpeningHours);
+        const category = guessCategoryFromTypes(place.types || []);
+        const lat = Number(place.location.lat().toFixed(6));
+        const lng = Number(place.location.lng().toFixed(6));
+        const displayName = place.displayName || '未命名地點';
+        const phone = place.nationalPhoneNumber || place.internationalPhoneNumber || '';
+
+        tempFetchedPoi = {
+          name: displayName,
+          category,
+          lat,
+          lng,
+          hours: hoursSummary,
+          closedDays,
+          address: place.formattedAddress || '',
+          mapcodeOrPhone: phone,
+          rating: place.rating || null
+        };
+
+        const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(lat + ',' + lng)}&query_place_id=${encodeURIComponent(placeId)}`;
+        const closedText =
+          closedDays.length > 0 ? closedDays.map((d) => WEEKDAY_NAMES[d]).join('、') + '休息' : '';
+
+        const content = `
+          <div class="text-slate-800 font-sans w-[280px]">
+            <div class="p-3.5 border-b border-slate-100 bg-sky-50/60">
+              <div class="flex items-center gap-1.5 mb-1">
+                <span class="text-[10px] font-bold bg-sky-600 text-white px-2 py-0.5 rounded-full">Google 地圖地點</span>
+                ${place.rating ? `<span class="text-[11px] font-bold text-amber-600">⭐ ${place.rating} (${place.userRatingCount || 0})</span>` : ''}
+              </div>
+              <h3 class="font-bold text-sm text-slate-900 leading-snug pr-5">${escapeHtml(displayName)}</h3>
+            </div>
+            <div class="p-3.5 space-y-2 text-xs bg-white">
+              ${hoursSummary ? `<div><span class="font-semibold text-slate-700">🕒 營業：</span>${escapeHtml(hoursSummary)} ${closedText ? `<span class="text-rose-600 font-semibold">(${closedText})</span>` : ''}</div>` : ''}
+              ${phone ? `<div><span class="font-semibold text-slate-700">📞 電話：</span>${escapeHtml(phone)}</div>` : ''}
+              ${place.formattedAddress ? `<div class="text-[11px] text-slate-500 break-all">📌 ${escapeHtml(place.formattedAddress)}</div>` : ''}
+
+              <div class="pt-2 flex flex-col gap-1.5">
+                <button onclick="addTempPoiToForm()" class="w-full py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-center shadow-xs transition">
+                  ➕ 加入我的行程地圖
+                </button>
+                <a href="${mapsUrl}" target="_blank" rel="noopener noreferrer" class="w-full py-1.5 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 !text-slate-700 font-medium text-center text-[11px] transition">
+                  🗺️ 在 Google Maps 檢視評論與相片
+                </a>
+              </div>
+            </div>
+          </div>
+        `;
+
+        gInfoWindow.setContent(content);
+        gInfoWindow.setPosition(place.location);
+        gInfoWindow.open(gMap);
+      } catch (err) {
+        console.error('讀取地圖 POI 詳情失敗:', err);
+      }
+    }
+
+    function addTempPoiToForm() {
+      if (!tempFetchedPoi) return;
+      if (gInfoWindow) gInfoWindow.close();
+
+      openAddModal();
+      document.getElementById('fName').value = tempFetchedPoi.name;
+      document.getElementById('fCategory').value = tempFetchedPoi.category;
+      document.getElementById('fLat').value = tempFetchedPoi.lat;
+      document.getElementById('fLng').value = tempFetchedPoi.lng;
+      document.getElementById('fHours').value = tempFetchedPoi.hours;
+      document.getElementById('fMapcode').value = tempFetchedPoi.mapcodeOrPhone;
+      document.getElementById('fAddress').value = tempFetchedPoi.address;
+
+      document.querySelectorAll('input[name="closedDay"]').forEach((cb) => {
+        cb.checked = tempFetchedPoi.closedDays.includes(parseInt(cb.value, 10));
+      });
+
+      showToast('已帶入地點資料，請選擇安排日程並儲存！');
+    }
+
+    // ==========================================
+    // 6. 資料儲存（本地快取 + Firebase 即時同步）
+    // ==========================================
+    function savePlacesToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(places));
+      } catch (e) {}
+      if (window.cloudSync) {
+        window.cloudSync.savePlaces(places);
+      }
+    }
+
+    function getActiveWeekday() {
+      if (simulatedWeekday === 'auto') return new Date().getDay();
+      return parseInt(simulatedWeekday, 10);
+    }
+
+    function isClosedToday(place) {
+      if (!Array.isArray(place.closedDays) || place.closedDays.length === 0) return false;
+      return place.closedDays.includes(getActiveWeekday());
+    }
+
+    function calcDistanceKm(lat1, lng1, lat2, lng2) {
+      const R = 6371;
+      const dLat = ((lat2 - lat1) * Math.PI) / 180;
+      const dLng = ((lng2 - lng1) * Math.PI) / 180;
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos((lat1 * Math.PI) / 180) *
+          Math.cos((lat2 * Math.PI) / 180) *
+          Math.sin(dLng / 2) *
+          Math.sin(dLng / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return R * c;
+    }
+
+    function getNaverSearchQuery(place) {
+      // 優先用括號內嘅韓文店名（例：姊妹麵條 (자매국수) -> 자매국수）
+      const krMatch = (place.name || '').match(/[가-힣0-9\s·&-]{2,}/);
+      if (krMatch && krMatch[0].trim().length >= 2) {
+        return krMatch[0].trim();
+      }
+      if (place.address && /[가-힣]/.test(place.address)) {
+        // 去掉過長前綴，保留路名與門牌更容易命中
+        return place.address.replace(/^제주특별자치도\s*/, '').trim();
+      }
+      return place.name || `${place.lat},${place.lng}`;
+    }
+
+    function buildNaverUrl(place) {
+      const q = getNaverSearchQuery(place);
+      return `https://m.map.naver.com/search2/search.naver?query=${encodeURIComponent(q)}`;
+    }
+
+    function openNaverSmart(placeId) {
+      const place = places.find((p) => p.id === placeId);
+      if (!place) return;
+      const q = getNaverSearchQuery(place);
+      const webUrl = buildNaverUrl(place);
+      const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
+
+      if (isMobile) {
+        const appUrl = `nmap://search?query=${encodeURIComponent(q)}&appname=${encodeURIComponent(window.location.hostname || 'travel-map')}`;
+        const start = Date.now();
+        window.location.href = appUrl;
+        setTimeout(() => {
+          if (Date.now() - start < 1800) {
+            window.open(webUrl, '_blank', 'noopener,noreferrer');
+          }
+        }, 1200);
+      } else {
+        window.open(webUrl, '_blank', 'noopener,noreferrer');
+      }
+    }
+
+    function formatDayBadge(day) {
+      if (day === 0 || day === '0') return '備案';
+      return `Day ${day}`;
+    }
+
+    // ==========================================
+    // 7. 核心渲染邏輯
+    // ==========================================
+    function getFilteredPlaces() {
+      const keyword = document.getElementById('searchInput').value.trim().toLowerCase();
+      document.getElementById('clearSearchBtn').classList.toggle('hidden', keyword.length === 0);
+
+      let filtered = places.filter((p) => {
+        const matchCat = activeCategory === 'all' || p.category === activeCategory;
+        const matchDay = activeDay === 'all' || String(p.day) === String(activeDay);
+        const matchKeyword =
+          !keyword ||
+          p.name.toLowerCase().includes(keyword) ||
+          (p.mustTry && p.mustTry.toLowerCase().includes(keyword)) ||
+          (p.notes && p.notes.toLowerCase().includes(keyword)) ||
+          (p.address && p.address.toLowerCase().includes(keyword));
+        return matchCat && matchDay && matchKeyword;
+      });
+
+      if (userLocation) {
+        filtered = filtered.map((p) => ({
+          ...p,
+          distanceKm: calcDistanceKm(userLocation.lat, userLocation.lng, p.lat, p.lng)
+        }));
+        filtered.sort((a, b) => a.distanceKm - b.distanceKm);
+        document.getElementById('sortStatusText').textContent = '排序：📍 按距離你由近至遠';
+      } else {
+        filtered.sort((a, b) => {
+          const dayA = a.day === 0 ? 99 : a.day;
+          const dayB = b.day === 0 ? 99 : b.day;
+          return dayA - dayB;
+        });
+        document.getElementById('sortStatusText').textContent = '排序：按行程日程順序';
+      }
+
+      return filtered;
+    }
+
+    function createGoogleMarkerIcon(place, closed) {
+      const cfg = CATEGORY_CONFIG[place.category] || CATEGORY_CONFIG.attraction;
+      const bgColor = closed ? '#94a3b8' : cfg.color;
+      const dayText = place.day === 0 ? '備' : `D${place.day}`;
+      const visitedBadge = place.visited
+        ? `<circle cx="11" cy="34" r="7" fill="#10b981" stroke="#ffffff" stroke-width="1.5"/>
+           <text x="11" y="37" font-size="9" font-weight="bold" fill="#ffffff" text-anchor="middle">✓</text>`
+        : '';
+
+      const svg = `
+        <svg xmlns="http://www.w3.org/2000/svg" width="52" height="54" viewBox="0 0 52 54">
+          <defs>
+            <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+              <feDropShadow dx="0" dy="2" stdDeviation="2" flood-color="#0f172a" flood-opacity="0.28"/>
+            </filter>
+          </defs>
+          <g filter="url(#shadow)" opacity="${closed ? '0.82' : '1'}">
+            <path d="M26 48 L19 37 L33 37 Z" fill="${bgColor}"/>
+            <circle cx="26" cy="23" r="17" fill="${bgColor}" stroke="#ffffff" stroke-width="2.5"/>
+            <text x="26" y="29" font-size="16" text-anchor="middle">${cfg.emoji}</text>
+            <rect x="30" y="3" width="20" height="14" rx="7" fill="#0f172a" stroke="#ffffff" stroke-width="1.5"/>
+            <text x="40" y="13" font-size="8.5" font-family="sans-serif" font-weight="bold" fill="#ffffff" text-anchor="middle">${dayText}</text>
+            ${visitedBadge}
+          </g>
+        </svg>
+      `;
+
+      return {
+        url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(svg),
+        scaledSize: new google.maps.Size(52, 54),
+        anchor: new google.maps.Point(26, 49)
+      };
+    }
+
+    function buildPopupHtml(place, closed) {
+      const cfg = CATEGORY_CONFIG[place.category] || CATEGORY_CONFIG.attraction;
+      const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place.lat + ',' + place.lng)}`;
+      const closedDaysText =
+        place.closedDays && place.closedDays.length > 0
+          ? place.closedDays.map((d) => WEEKDAY_NAMES[d]).join('、') + '休息'
+          : '全年無休 / 視乎官網';
+
+      return `
+        <div class="text-slate-800 font-sans w-[285px]">
+          <div class="p-3.5 border-b border-slate-100 ${closed ? 'bg-slate-100' : 'bg-white'}">
+            <div class="flex items-center justify-between gap-1 mb-1 pr-6">
+              <span class="text-[11px] font-bold px-2 py-0.5 rounded-full border ${cfg.bgLight}">
+                ${cfg.emoji} ${cfg.label}
+              </span>
+              <div class="flex items-center gap-1">
+                ${closed ? '<span class="text-[11px] font-bold bg-rose-600 text-white px-2 py-0.5 rounded-full">⚠️ 今日休息</span>' : ''}
+                <span class="text-[11px] font-semibold bg-slate-800 text-white px-2 py-0.5 rounded-full">${formatDayBadge(place.day)}</span>
+              </div>
+            </div>
+            <h3 class="font-bold text-sm text-slate-900 leading-snug mt-1">${escapeHtml(place.name)}</h3>
+            ${place.distanceKm !== undefined ? `<p class="text-[11px] text-sky-600 font-semibold mt-0.5">📍 距離你約 ${place.distanceKm.toFixed(1)} km</p>` : ''}
+          </div>
+
+          <div class="p-3.5 space-y-2 text-xs bg-white">
+            ${place.mustTry ? `
+              <div class="bg-amber-50/80 text-amber-950 p-2 rounded-xl border border-amber-100">
+                <span class="font-bold">⭐ 必食/重點：</span>${escapeHtml(place.mustTry)}
+              </div>` : ''}
+
+            <div class="space-y-1 text-slate-600">
+              ${place.hours ? `<div><span class="font-semibold text-slate-700">🕒 營業：</span>${escapeHtml(place.hours)} <span class="text-[11px] text-slate-400">(${closedDaysText})</span></div>` : ''}
+              ${place.parkingNote ? `<div><span class="font-semibold text-slate-700">🅿️ 泊車/貼士：</span>${escapeHtml(place.parkingNote)}</div>` : ''}
+              ${place.address ? `<div class="text-[11px] text-slate-500 pt-0.5 break-all">📌 ${escapeHtml(place.address)}</div>` : ''}
+            </div>
+
+            <div class="pt-2 flex flex-col gap-1.5">
+              <div class="grid grid-cols-2 gap-1.5">
+                <a href="${mapsUrl}" target="_blank" rel="noopener noreferrer" class="py-2 px-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 !text-white font-semibold text-center flex items-center justify-center gap-1 shadow-xs transition text-[11px]">
+                  <span>🗺️ Google 導航</span>
+                </a>
+                <button type="button" onclick="openNaverSmart('${place.id}')" class="py-2 px-2 rounded-xl bg-[#03C75A] hover:bg-[#02b350] !text-white font-semibold text-center flex items-center justify-center gap-1 shadow-xs transition text-[11px]">
+                  <span>🟢 Naver Map</span>
+                </button>
+              </div>
+              <div class="grid grid-cols-2 gap-1.5">
+                <button onclick="copyPlaceInfo('${place.id}')" class="py-1.5 px-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium text-[11px] transition">
+                  📋 複製地址/電話
+                </button>
+                <button onclick="toggleVisited('${place.id}')" class="py-1.5 px-2 rounded-xl ${place.visited ? 'bg-emerald-100 text-emerald-800 font-bold' : 'bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium'} text-[11px] transition">
+                  ${place.visited ? '✅ 已去過' : '⬜ 標記已去'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderApp() {
+      const filtered = getFilteredPlaces();
+      document.getElementById('placeCountBadge').textContent = `${filtered.length} 個地點`;
+
+      if (isGoogleMapsReady && gMap) {
+        Object.values(gMarkers).forEach((m) => m.setMap(null));
+        gMarkers = {};
+
+        filtered.forEach((place) => {
+          const closed = isClosedToday(place);
+          const marker = new google.maps.Marker({
+            position: { lat: place.lat, lng: place.lng },
+            map: gMap,
+            title: place.name,
+            icon: createGoogleMarkerIcon(place, closed),
+            zIndex: closed ? 10 : 50
+          });
+
+          marker.addListener('click', () => {
+            selectedPlaceId = place.id;
+            highlightSidebarCard(place.id);
+            gInfoWindow.setContent(buildPopupHtml(place, closed));
+            gInfoWindow.open(gMap, marker);
+          });
+
+          gMarkers[place.id] = marker;
+        });
+
+        renderRoutePolyline(filtered);
+      }
+
+      const listEl = document.getElementById('placeList');
+      if (filtered.length === 0) {
+        listEl.innerHTML = `
+          <div class="text-center py-10 px-4">
+            <div class="text-3xl mb-2">🧭</div>
+            <p class="text-sm font-semibold text-slate-700">搵唔到符合條件嘅地點</p>
+            <p class="text-xs text-slate-500 mt-1">試下切換「全部類別」或「全部日程」，或者新增地點！</p>
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = filtered
+        .map((place) => {
+          const cfg = CATEGORY_CONFIG[place.category] || CATEGORY_CONFIG.attraction;
+          const closed = isClosedToday(place);
+          const isSelected = selectedPlaceId === place.id;
+          const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(place.lat + ',' + place.lng)}`;
+
+          return `
+            <div id="card-${place.id}" onclick="focusPlace('${place.id}')" class="cursor-pointer rounded-2xl border p-3 transition-all ${
+              isSelected
+                ? 'border-indigo-500 bg-indigo-50/30 ring-2 ring-indigo-500/20'
+                : closed
+                ? 'border-slate-200 bg-slate-100/80 opacity-75 hover:opacity-100'
+                : 'border-slate-200 bg-white hover:border-indigo-300 hover:shadow-sm'
+            }">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-[11px] font-bold px-2 py-0.5 rounded-full border ${cfg.bgLight}">
+                    ${cfg.emoji} ${cfg.label}
+                  </span>
+                  <span class="text-[11px] font-semibold bg-slate-800 text-white px-2 py-0.5 rounded-full">
+                    ${formatDayBadge(place.day)}
+                  </span>
+                  ${closed ? '<span class="text-[11px] font-bold bg-rose-100 text-rose-700 border border-rose-200 px-2 py-0.5 rounded-full">⚠️ 今日休息</span>' : ''}
+                  ${place.visited ? '<span class="text-[11px] font-bold bg-emerald-100 text-emerald-700 px-2 py-0.5 rounded-full">✓ 已去過</span>' : ''}
+                </div>
+
+                <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">
+                  ${place.distanceKm !== undefined ? `<span class="text-[11px] font-bold text-sky-700 bg-sky-50 px-2 py-0.5 rounded-lg">${place.distanceKm.toFixed(1)} km</span>` : ''}
+                  <button onclick="openEditModal('${place.id}')" class="p-1 text-slate-400 hover:text-indigo-600 rounded-lg" title="編輯地點">
+                    ✏️
+                  </button>
+                  <button onclick="deletePlace('${place.id}')" class="p-1 text-slate-400 hover:text-rose-600 rounded-lg" title="刪除地點">
+                    🗑️
+                  </button>
+                </div>
+              </div>
+
+              <h3 class="font-bold text-sm text-slate-900 mt-1.5 flex items-center gap-1.5">
+                <span>${escapeHtml(place.name)}</span>
+              </h3>
+
+              ${place.mustTry ? `<p class="text-xs text-amber-900 bg-amber-50/90 px-2.5 py-1.5 rounded-xl mt-1.5 border border-amber-100/80"><span class="font-semibold">⭐ 必食/重點：</span>${escapeHtml(place.mustTry)}</p>` : ''}
+
+              <div class="mt-2 space-y-0.5 text-[11px] text-slate-500">
+                ${place.hours ? `<div>🕒 ${escapeHtml(place.hours)}</div>` : ''}
+                ${place.parkingNote ? `<div>🅿️ ${escapeHtml(place.parkingNote)}</div>` : ''}
+              </div>
+
+              <div class="mt-2.5 pt-2 border-t border-slate-100 flex items-center gap-1.5" onclick="event.stopPropagation()">
+                <a href="${mapsUrl}" target="_blank" rel="noopener noreferrer" class="flex-1 py-1.5 px-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold text-[11px] text-center transition">
+                  🗺️ Google
+                </a>
+                <button type="button" onclick="openNaverSmart('${place.id}')" class="flex-1 py-1.5 px-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 font-semibold text-[11px] text-center transition">
+                  🟢 Naver
+                </button>
+                <button onclick="copyPlaceInfo('${place.id}')" class="py-1.5 px-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium text-[11px] transition">
+                  📋 複製資料
+                </button>
+                <button onclick="toggleVisited('${place.id}')" class="py-1.5 px-2.5 rounded-xl ${place.visited ? 'bg-emerald-600 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'} font-medium text-[11px] transition">
+                  ${place.visited ? '已打卡' : '打卡'}
+                </button>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    function renderRoutePolyline(filteredPlaces) {
+      if (gRoutePolyline) {
+        gRoutePolyline.setMap(null);
+        gRoutePolyline = null;
+      }
+
+      const banner = document.getElementById('routeInfoBanner');
+      if (!showRoute || filteredPlaces.length < 2 || !isGoogleMapsReady || !gMap) {
+        banner.classList.add('hidden');
+        return;
+      }
+
+      const pathCoords = filteredPlaces.map((p) => ({ lat: p.lat, lng: p.lng }));
+      const dashedLineSymbol = {
+        path: 'M 0,-1 0,1',
+        strokeOpacity: 0.85,
+        scale: 3.5
+      };
+
+      gRoutePolyline = new google.maps.Polyline({
+        path: pathCoords,
+        strokeColor: '#4f46e5',
+        strokeOpacity: 0,
+        icons: [
+          {
+            icon: dashedLineSymbol,
+            offset: '0',
+            repeat: '16px'
+          }
+        ],
+        map: gMap
+      });
+
+      let totalKm = 0;
+      for (let i = 0; i < filteredPlaces.length - 1; i++) {
+        totalKm += calcDistanceKm(
+          filteredPlaces[i].lat,
+          filteredPlaces[i].lng,
+          filteredPlaces[i + 1].lat,
+          filteredPlaces[i + 1].lng
+        );
+      }
+
+      const dayLabel = activeDay === 'all' ? '全部顯示地點' : formatDayBadge(activeDay);
+      document.getElementById('routeDayLabel').textContent = `(${dayLabel})`;
+      document.getElementById('routeDistanceText').textContent = `共 ${filteredPlaces.length} 站 · 直線總距離約 ${totalKm.toFixed(1)} km`;
+      banner.classList.remove('hidden');
+    }
+
+    // ==========================================
+    // 8. 互動操作
+    // ==========================================
+    function setupFilterListeners() {
+      document.querySelectorAll('.cat-pill').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.cat-pill').forEach((b) => {
+            b.classList.remove('active', 'bg-slate-800', 'text-white', 'shadow-sm');
+            b.classList.add('bg-white', 'border', 'border-slate-200', 'text-slate-700');
+          });
+          btn.classList.add('active', 'bg-slate-800', 'text-white', 'shadow-sm');
+          btn.classList.remove('bg-white', 'border', 'border-slate-200', 'text-slate-700');
+          activeCategory = btn.dataset.cat;
+          renderApp();
+        });
+      });
+
+      document.querySelectorAll('.day-pill').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.day-pill').forEach((b) => {
+            b.classList.remove('active', 'bg-white', 'text-slate-900', 'shadow-sm', 'font-semibold');
+            b.classList.add('text-slate-600', 'font-medium');
+          });
+          btn.classList.add('active', 'bg-white', 'text-slate-900', 'shadow-sm', 'font-semibold');
+          btn.classList.remove('text-slate-600', 'font-medium');
+          activeDay = btn.dataset.day;
+          renderApp();
+          fitAllMarkers();
+        });
+      });
+    }
+
+    function toggleRoute() {
+      showRoute = !showRoute;
+      const btn = document.getElementById('routeToggleBtn');
+      if (showRoute) {
+        btn.classList.add('bg-indigo-600', 'text-white', 'border-indigo-600');
+        btn.classList.remove('bg-white', 'text-slate-700', 'border-slate-200');
+      } else {
+        btn.classList.remove('bg-indigo-600', 'text-white', 'border-indigo-600');
+        btn.classList.add('bg-white', 'text-slate-700', 'border-slate-200');
+      }
+      renderApp();
+    }
+
+    function changeSimulatedWeekday(val) {
+      simulatedWeekday = val;
+      renderApp();
+      const dayName = val === 'auto' ? `系統今日 (${WEEKDAY_NAMES[new Date().getDay()]})` : WEEKDAY_NAMES[parseInt(val, 10)];
+      showToast(`已切換營業日檢查：${dayName}`);
+    }
+
+    function focusPlace(id) {
+      const place = places.find((p) => p.id === id);
+      if (!place) return;
+      selectedPlaceId = id;
+      highlightSidebarCard(id);
+
+      if (isGoogleMapsReady && gMap) {
+        gMap.panTo({ lat: place.lat, lng: place.lng });
+        if (gMap.getZoom() < 14) gMap.setZoom(14);
+        const marker = gMarkers[id];
+        if (marker && gInfoWindow) {
+          const closed = isClosedToday(place);
+          gInfoWindow.setContent(buildPopupHtml(place, closed));
+          gInfoWindow.open(gMap, marker);
+        }
+      }
+    }
+
+    function highlightSidebarCard(id) {
+      document.querySelectorAll('[id^="card-"]').forEach((el) => {
+        el.classList.remove('border-indigo-500', 'bg-indigo-50/30', 'ring-2', 'ring-indigo-500/20');
+      });
+      const card = document.getElementById(`card-${id}`);
+      if (card) {
+        card.classList.add('border-indigo-500', 'bg-indigo-50/30', 'ring-2', 'ring-indigo-500/20');
+        card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+    }
+
+    function fitAllMarkers() {
+      if (!isGoogleMapsReady || !gMap) return;
+      const filtered = getFilteredPlaces();
+      if (filtered.length === 0) return;
+
+      const bounds = new google.maps.LatLngBounds();
+      filtered.forEach((p) => bounds.extend({ lat: p.lat, lng: p.lng }));
+      if (userLocation) {
+        bounds.extend({ lat: userLocation.lat, lng: userLocation.lng });
+      }
+
+      gMap.fitBounds(bounds);
+      google.maps.event.addListenerOnce(gMap, 'idle', () => {
+        if (gMap.getZoom() > 15) gMap.setZoom(15);
+      });
+    }
+
+    function clearSearch() {
+      document.getElementById('searchInput').value = '';
+      renderApp();
+    }
+
+    function locateUser() {
+      if (!navigator.geolocation) {
+        showToast('瀏覽器不支援 GPS 定位，改用當地模擬位置');
+        useDemoGps();
+        return;
+      }
+
+      showToast('正在取得你目前的位置...');
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          setUserLocation(pos.coords.latitude, pos.coords.longitude, '已定位你目前位置並按距離排序');
+        },
+        () => {
+          showToast('無法讀取真實 GPS，已為你切換至濟州市中心模擬位置');
+          useDemoGps();
+        },
+        { enableHighAccuracy: true, timeout: 6000 }
+      );
+    }
+
+    function useDemoGps() {
+      setUserLocation(33.4875, 126.4885, '📍 已模擬身處濟州市中心，清單已按距離由近至遠排序');
+    }
+
+    function setUserLocation(lat, lng, msg) {
+      userLocation = { lat, lng };
+
+      if (isGoogleMapsReady && gMap) {
+        if (gUserMarker) gUserMarker.setMap(null);
+
+        gUserMarker = new google.maps.Marker({
+          position: { lat, lng },
+          map: gMap,
+          title: '你目前的位置',
+          icon: {
+            path: google.maps.SymbolPath.CIRCLE,
+            scale: 9,
+            fillColor: '#0284c7',
+            fillOpacity: 1,
+            strokeColor: '#ffffff',
+            strokeWeight: 3
+          },
+          zIndex: 999
+        });
+
+        gMap.panTo({ lat, lng });
+        gMap.setZoom(13);
+      }
+
+      renderApp();
+      showToast(msg);
+    }
+
+    function copyPlaceInfo(id) {
+      const place = places.find((p) => p.id === id);
+      if (!place) return;
+      const parts = [place.name];
+      if (place.address) parts.push(`地址: ${place.address}`);
+      if (place.mapcodeOrPhone) parts.push(`電話/MapCode: ${place.mapcodeOrPhone}`);
+      copyTextToClipboard(parts.join(' | '), `已複製「${place.name}」地址與電話！`);
+    }
+
+    function copyTextToClipboard(text, successMsg) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg || '已複製到剪貼簿');
+      } catch (err) {
+        showToast('複製失敗，請手動選取複製');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    function toggleVisited(id) {
+      const idx = places.findIndex((p) => p.id === id);
+      if (idx === -1) return;
+      places[idx].visited = !places[idx].visited;
+      savePlacesToStorage();
+      renderApp();
+      if (isGoogleMapsReady && gMarkers[id] && gInfoWindow) {
+        const closed = isClosedToday(places[idx]);
+        gInfoWindow.setContent(buildPopupHtml(places[idx], closed));
+        gInfoWindow.open(gMap, gMarkers[id]);
+      }
+      showToast(places[idx].visited ? '✅ 已標記為去過並同步！' : '已取消打卡標記並同步');
+    }
+
+    // ==========================================
+    // 9. 新增 / 編輯 / 刪除地點表單邏輯
+    // ==========================================
+    function openAddModal() {
+      document.getElementById('addModalTitle').textContent = '➕ 新增旅行地點';
+      document.getElementById('editPlaceId').value = '';
+      document.getElementById('placeForm').reset();
+      document.getElementById('googlePlaceUrlOrQueryInput').value = '';
+      if (gPlaceAutocompleteEl) gPlaceAutocompleteEl.value = '';
+      document.querySelectorAll('input[name="closedDay"]').forEach((cb) => (cb.checked = false));
+      document.getElementById('addModal').classList.remove('hidden');
+    }
+
+    function openEditModal(id) {
+      const p = places.find((item) => item.id === id);
+      if (!p) return;
+      document.getElementById('addModalTitle').textContent = '✏️ 編輯地點資料';
+      document.getElementById('editPlaceId').value = p.id;
+      document.getElementById('googlePlaceUrlOrQueryInput').value = '';
+      if (gPlaceAutocompleteEl) gPlaceAutocompleteEl.value = '';
+      document.getElementById('fName').value = p.name;
+      document.getElementById('fCategory').value = p.category;
+      document.getElementById('fDay').value = String(p.day);
+      document.getElementById('fLat').value = p.lat;
+      document.getElementById('fLng').value = p.lng;
+      document.getElementById('fHours').value = p.hours || '';
+      document.getElementById('fMapcode').value = p.mapcodeOrPhone || '';
+      document.getElementById('fMustTry').value = p.mustTry || '';
+      document.getElementById('fParking').value = p.parkingNote || '';
+      document.getElementById('fAddress').value = p.address || '';
+
+      document.querySelectorAll('input[name="closedDay"]').forEach((cb) => {
+        cb.checked = Array.isArray(p.closedDays) && p.closedDays.includes(parseInt(cb.value, 10));
+      });
+
+      document.getElementById('addModal').classList.remove('hidden');
+    }
+
+    function closeAddModal() {
+      document.getElementById('addModal').classList.add('hidden');
+    }
+
+    function startPickCoord() {
+      if (!isGoogleMapsReady || !gMap) {
+        showToast('請先設定並載入 Google Maps API Key');
+        return;
+      }
+      isPickCoordMode = true;
+      document.getElementById('addModal').classList.add('hidden');
+      document.getElementById('pickCoordBanner').classList.remove('hidden');
+      gMap.setOptions({ draggableCursor: 'crosshair' });
+    }
+
+    function cancelPickCoord() {
+      isPickCoordMode = false;
+      document.getElementById('pickCoordBanner').classList.add('hidden');
+      if (gMap) gMap.setOptions({ draggableCursor: null });
+      document.getElementById('addModal').classList.remove('hidden');
+    }
+
+    function savePlaceForm(e) {
+      e.preventDefault();
+      const editId = document.getElementById('editPlaceId').value;
+      const closedDays = [];
+      document.querySelectorAll('input[name="closedDay"]:checked').forEach((cb) => {
+        closedDays.push(parseInt(cb.value, 10));
+      });
+
+      const placeData = {
+        id: editId || 'place_' + Date.now(),
+        name: document.getElementById('fName').value.trim(),
+        category: document.getElementById('fCategory').value,
+        day: parseInt(document.getElementById('fDay').value, 10),
+        lat: parseFloat(document.getElementById('fLat').value),
+        lng: parseFloat(document.getElementById('fLng').value),
+        hours: document.getElementById('fHours').value.trim(),
+        closedDays,
+        mapcodeOrPhone: document.getElementById('fMapcode').value.trim(),
+        mustTry: document.getElementById('fMustTry').value.trim(),
+        parkingNote: document.getElementById('fParking').value.trim(),
+        address: document.getElementById('fAddress').value.trim(),
+        notes: '',
+        visited: false
+      };
+
+      if (editId) {
+        const idx = places.findIndex((p) => p.id === editId);
+        if (idx !== -1) {
+          placeData.visited = places[idx].visited;
+          places[idx] = placeData;
+        }
+        showToast('已更新地點並同步至 3 部裝置！');
+      } else {
+        places.push(placeData);
+        showToast('已新增地點並同步至 3 部裝置！');
+      }
+
+      savePlacesToStorage();
+      closeAddModal();
+      renderApp();
+      focusPlace(placeData.id);
+    }
+
+    function deletePlace(id) {
+      const target = places.find((p) => p.id === id);
+      if (!target) return;
+      places = places.filter((p) => p.id !== id);
+      savePlacesToStorage();
+      renderApp();
+      showToast(`已移除「${target.name}」並同步`);
+    }
+
+    // ==========================================
+    // 10. 匯入 / 匯出 JSON 管理
+    // ==========================================
+    function openDataModal() {
+      document.getElementById('jsonTextarea').value = JSON.stringify(places, null, 2);
+      document.getElementById('dataModal').classList.remove('hidden');
+    }
+
+    function closeDataModal() {
+      document.getElementById('dataModal').classList.add('hidden');
+    }
+
+    function copyCurrentJson() {
+      const val = document.getElementById('jsonTextarea').value;
+      copyTextToClipboard(val, '已複製全部行程 JSON 資料！');
+    }
+
+    function copyGeminiPrompt() {
+      const promptText = `請幫我將以下旅行餐廳、酒店與景點資料，整理成純 JSON 陣列格式，方便我匯入互動地圖網頁。每個物件必須包含以下欄位：
+- id: 唯一字串 (例如 "p1", "p2")
+- name: 地點名稱
+- category: 只能填 "hotel"、"restaurant"、"cafe" 或 "attraction"
+- day: 數字 (1 代表 Day 1，2 代表 Day 2，0 代表備案)
+- lat: 緯度數字 (請提供準確座標)
+- lng: 經度數字 (請提供準確座標)
+- hours: 營業時間字串
+- closedDays: 固定休息日陣列 (0=週日, 1=週一, 2=週二, 3=週三, 4=週四, 5=週五, 6=週六，無固定休息填 [])
+- address: 當地語言完整地址
+- mapcodeOrPhone: 當地電話或 MapCode
+- parkingNote: 泊車或排隊貼士
+- mustTry: 必食菜式或景點亮點
+- visited: false
+
+請只輸出合法的 JSON 陣列，不要加額外說明文字。我的地點清單如下：\n[在這裡貼上你的餐廳/酒店筆記]`;
+      copyTextToClipboard(promptText, '已複製 Gemini 轉換指令！可直接貼去 Gemini 使用');
+    }
+
+    function importJsonData(appendMode) {
+      try {
+        const raw = document.getElementById('jsonTextarea').value.trim();
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed)) {
+          showToast('❌ 格式錯誤：必須為 JSON 陣列 [ ... ]');
+          return;
+        }
+
+        const sanitized = parsed.map((item, idx) => ({
+          id: item.id || 'imp_' + Date.now() + '_' + idx,
+          name: item.name || '未命名地點',
+          category: ['hotel', 'restaurant', 'cafe', 'attraction'].includes(item.category)
+            ? item.category
+            : 'attraction',
+          day: typeof item.day === 'number' ? item.day : parseInt(item.day, 10) || 0,
+          lat: Number(item.lat) || 33.4996,
+          lng: Number(item.lng) || 126.5312,
+          hours: item.hours || '',
+          closedDays: Array.isArray(item.closedDays) ? item.closedDays : [],
+          address: item.address || '',
+          mapcodeOrPhone: item.mapcodeOrPhone || '',
+          parkingNote: item.parkingNote || '',
+          mustTry: item.mustTry || '',
+          notes: item.notes || '',
+          visited: Boolean(item.visited)
+        }));
+
+        if (appendMode) {
+          places = places.concat(sanitized);
+          showToast(`✅ 已附加 ${sanitized.length} 個地點並同步！`);
+        } else {
+          places = sanitized;
+          showToast(`✅ 已更新地圖（共 ${sanitized.length} 個地點）並同步！`);
+        }
+
+        savePlacesToStorage();
+        closeDataModal();
+        renderApp();
+        fitAllMarkers();
+      } catch (err) {
+        showToast('❌ JSON 解析失敗，請檢查括號或逗號格式');
+      }
+    }
+
+    function resetToSampleData() {
+      places = JSON.parse(JSON.stringify(SAMPLE_PLACES));
+      savePlacesToStorage();
+      document.getElementById('jsonTextarea').value = JSON.stringify(places, null, 2);
+      renderApp();
+      fitAllMarkers();
+      showToast('🔄 已重設為濟州島示範行程資料並同步');
+    }
+
+    // ==========================================
+    // 11. UI 輔助工具
+    // ==========================================
+    let toastTimer;
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.classList.remove('opacity-0', 'translate-y-2');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+      }, 2800);
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    window.onload = init;
+  </script>
+</body>
+</html>
+
