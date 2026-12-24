@@ -409,6 +409,11 @@
           <input type="text" id="fAddress" placeholder="輸入韓文/日文/英文地址" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs" />
         </div>
 
+        <div>
+          <label class="block text-xs font-semibold text-slate-700 mb-1">Naver Map 專屬短網址（選填，優先直開）</label>
+          <input type="url" id="fNaverUrl" placeholder="例：https://naver.me/...（留空則自動用精準座標跳轉）" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs" />
+        </div>
+
         <div class="pt-2 flex items-center justify-end gap-2 border-t border-slate-100">
           <button type="button" onclick="closeAddModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100">取消</button>
           <button type="submit" class="px-5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm">儲存並即時同步</button>
@@ -477,8 +482,8 @@
         </div>
 
         <div>
-          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Vertex AI / OpenRouter Key（支援香港免 VPN 聯網查營業時間與分類）</label>
-          <input type="password" id="modalVertexKeyInput" placeholder="貼上 AIzaSy... 或 sk-or-v1-..." class="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono text-xs focus:outline-none focus:border-indigo-500" />
+          <label class="block text-xs font-semibold text-slate-700 mb-1.5">Vertex AI API Key（支援香港免 VPN 聯網查營業時間與分類）</label>
+          <input type="password" id="modalVertexKeyInput" placeholder="貼上 Vertex AI Key..." class="w-full px-3 py-2 border border-slate-300 rounded-xl font-mono text-xs focus:outline-none focus:border-indigo-500" />
           <p class="text-[11px] text-slate-500 mt-1">儲存後會同步至 Firebase 共用節點，另外 2 部裝置無需逐部重新輸入。</p>
         </div>
 
@@ -486,7 +491,7 @@
           <div class="font-bold">必需啟用的 Google Cloud API：</div>
           <ul class="list-disc pl-4 space-y-0.5">
             <li><strong>Maps JavaScript API</strong> &amp; <strong>Places API (New)</strong></li>
-            <li><strong>Vertex AI / Agent Platform API</strong>（<code>gemini-2.5-flash</code> + Google Search）或 <strong>OpenRouter</strong></li>
+            <li><strong>Vertex AI / Agent Platform API</strong>（<code>gemini-2.5-flash</code> + Google Search）</li>
           </ul>
         </div>
 
@@ -579,6 +584,7 @@
           window.applySyncedPlaces(val, hasInitializedFromCloud);
           hasInitializedFromCloud = true;
         } else if (!hasInitializedFromCloud) {
+          // 首次建立資料庫時，若雲端為空，寫入預設示範行程作起點
           hasInitializedFromCloud = true;
           const initial = window.getInitialPlacesForSeed();
           window.applySyncedPlaces(initial, false);
@@ -1041,7 +1047,7 @@
         saveApiKeyFromInput('modalApiKeyInput');
       } else {
         closeApiKeyModal();
-        showToast('✅ 已儲存並同步 AI Key 設定');
+        showToast('✅ 已儲存並同步 Vertex AI 設定');
       }
     }
 
@@ -1092,6 +1098,7 @@
         let rawText = '';
 
         if (apiKey.startsWith('sk-or-')) {
+          // 支援 OpenRouter API Key（香港免 VPN 直連 + :online 聯網搜尋）
           const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
             method: 'POST',
             headers: {
@@ -1116,6 +1123,7 @@
           const data = await res.json();
           rawText = data?.choices?.[0]?.message?.content?.trim() || '';
         } else {
+          // 支援 Google Cloud Vertex AI（自動嘗試 global 與 us-central1 端點）
           const endpoints = [
             `https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
             `https://us-central1-aiplatform.googleapis.com/v1/projects/trevel-map-517812/locations/us-central1/publishers/google/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
@@ -1572,37 +1580,31 @@
       return R * c;
     }
 
-function getNaverSearchQuery(place) {
-  // 1. 先從店名抽出所有韓文片段（清走括號、中英文、符號）
-  const nameHangul = (place.name || '')
-    .replace(/[()（）\[\]【】]/g, ' ') // 括號轉空格
-    .match(/[가-힣]+/g);                // 只抽純韓文字
+    function getNaverSearchQuery(place) {
+      // 1. 先從店名抽出純韓文（清走括號、中文、英文、符號）
+      const nameHangul = (place.name || '')
+        .replace(/[()（）\[\]【】]/g, ' ')
+        .match(/[가-힣]+/g);
 
-  if (nameHangul && nameHangul.length > 0) {
-    const cleanName = nameHangul.join(' ').trim();
-    if (cleanName.length >= 2) {
-      return cleanName;
+      if (nameHangul && nameHangul.length > 0) {
+        const cleanName = nameHangul.join(' ').trim();
+        if (cleanName.length >= 2) return cleanName;
+      }
+
+      // 2. 後備用精簡韓文地址（保留路名同門牌數字，清走南韓等雜字）
+      if (place.address && /[가-힣]/.test(place.address)) {
+        const cleanAddr = place.address
+          .replace(/제주특별자치도|대한민국|南韓|남한|South Korea/gi, '')
+          .replace(/[()（）\[\]【】]/g, ' ')
+          .replace(/[^가-힣0-9\-\s]/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+        if (cleanAddr.length >= 2) return cleanAddr;
+      }
+
+      // 3. 最後後備用經緯度
+      return `${place.lat},${place.lng}`;
     }
-  }
-
-  // 2. 如果店名完全冇韓文，改用精簡韓文地址（保留路名同門牌數字）
-  if (place.address && /[가-힣]/.test(place.address)) {
-    const cleanAddr = place.address
-      .replace(/제주특별자치도|대한민국|南韓|남한|South Korea/gi, '')
-      .replace(/[()（）\[\]【】]/g, ' ')
-      .replace(/[^가-힣0-9\-\s]/g, ' ') // 只留韓文、數字、連字號
-      .replace(/\s+/g, ' ')
-      .trim();
-
-    if (cleanAddr.length >= 2) {
-      return cleanAddr;
-    }
-  }
-
-  // 3. 最後後備：完全冇韓文就用經緯度
-  return `${place.lat},${place.lng}`;
-}
-
 
     function buildNaverUrl(place) {
       const q = getNaverSearchQuery(place);
@@ -1612,22 +1614,38 @@ function getNaverSearchQuery(place) {
     function openNaverSmart(placeId) {
       const place = places.find((p) => p.id === placeId);
       if (!place) return;
-      const q = getNaverSearchQuery(place);
-      const webUrl = buildNaverUrl(place);
+
+      // 1. 如果有手動貼上 Naver 專屬短網址 (naver.me/...)，優先直接開啟
+      if (place.naverUrl && /^https?:\/\//i.test(place.naverUrl)) {
+        window.open(place.naverUrl, '_blank', 'noopener,noreferrer');
+        return;
+      }
+
+      const lat = Number(place.lat);
+      const lng = Number(place.lng);
+      const label = getNaverSearchQuery(place) || place.name || 'Destination';
       const isMobile = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent);
 
-      if (isMobile) {
-        const appUrl = `nmap://search?query=${encodeURIComponent(q)}&appname=${encodeURIComponent(window.location.hostname || 'travel-map')}`;
-        const start = Date.now();
-        window.location.href = appUrl;
-        setTimeout(() => {
-          if (Date.now() - start < 1800) {
-            window.open(webUrl, '_blank', 'noopener,noreferrer');
-          }
-        }, 1200);
-      } else {
-        window.open(webUrl, '_blank', 'noopener,noreferrer');
+      // 2. 直接用經緯度座標跳轉（避免中文／店名差異搵錯位置）
+      if (!isNaN(lat) && !isNaN(lng)) {
+        const webUrl = `https://map.naver.com/p/entry/coordinate/${lng},${lat}?c=15.00,0,0,0,dh`;
+        if (isMobile) {
+          const appUrl = `nmap://place?lat=${lat}&lng=${lng}&name=${encodeURIComponent(label)}&appname=${encodeURIComponent(window.location.hostname || 'travel-map')}`;
+          const start = Date.now();
+          window.location.href = appUrl;
+          setTimeout(() => {
+            if (Date.now() - start < 1800) {
+              window.open(webUrl, '_blank', 'noopener,noreferrer');
+            }
+          }, 1200);
+        } else {
+          window.open(webUrl, '_blank', 'noopener,noreferrer');
+        }
+        return;
       }
+
+      // 3. 最後後備：無座標時先用純韓文關鍵字搜尋
+      window.open(buildNaverUrl(place), '_blank', 'noopener,noreferrer');
     }
 
     function formatDayBadge(day) {
@@ -2152,6 +2170,7 @@ function getNaverSearchQuery(place) {
       document.getElementById('fMustTry').value = p.mustTry || '';
       document.getElementById('fParking').value = p.parkingNote || '';
       document.getElementById('fAddress').value = p.address || '';
+      document.getElementById('fNaverUrl').value = p.naverUrl || '';
 
       document.querySelectorAll('input[name="closedDay"]').forEach((cb) => {
         cb.checked = Array.isArray(p.closedDays) && p.closedDays.includes(parseInt(cb.value, 10));
@@ -2203,6 +2222,7 @@ function getNaverSearchQuery(place) {
         mustTry: document.getElementById('fMustTry').value.trim(),
         parkingNote: document.getElementById('fParking').value.trim(),
         address: document.getElementById('fAddress').value.trim(),
+        naverUrl: document.getElementById('fNaverUrl').value.trim(),
         notes: '',
         visited: false
       };
@@ -2352,4 +2372,3 @@ function getNaverSearchQuery(place) {
   </script>
 </body>
 </html>
-
